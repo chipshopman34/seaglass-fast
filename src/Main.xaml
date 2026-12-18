@@ -1,0 +1,160 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Seaglass Launcher" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display"
+        Width="940" Height="706" MinWidth="780" MinHeight="530"
+        Background="#F3F7F9" Foreground="#162C3C" UseLayoutRounding="True">
+ <Window.Resources>
+  <DrawingImage x:Key="Mark">
+   <DrawingImage.Drawing>
+    <DrawingGroup>
+     <GeometryDrawing Brush="#103144" Geometry="M 0,10 Q 0,0 10,0 H 38 Q 48,0 48,10 V 38 Q 48,48 38,48 H 10 Q 0,48 0,38 Z"/>
+     <GeometryDrawing Brush="#7BF2CE" Geometry="M 5,22 Q 13,12 24,18 Q 35,24 43,12 L 43,19 Q 35,30 24,24 Q 13,18 5,29 Z"/>
+     <GeometryDrawing Brush="#55B8F4" Geometry="M 5,33 Q 13,23 24,29 Q 35,35 43,23 L 43,30 Q 35,41 24,35 Q 13,29 5,40 Z"/>
+    </DrawingGroup>
+   </DrawingImage.Drawing>
+  </DrawingImage>
+  <Style TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style x:Key="Body" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="#526979"/>
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="LineHeight" Value="21"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#E3EEF1"/><Setter Property="Foreground" Value="#153648"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="14"/>
+   <Setter Property="Padding" Value="15,9"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="HorizontalContentAlignment" Value="Center"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+     <Border x:Name="Box" CornerRadius="7" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+         BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
+      <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Opacity" Value="0.82"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#30BD9A"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value="0.65"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value="0.52"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#D8E9EF"/>
+   <Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="14,11"/>
+   <Setter Property="Margin" Value="0,1,0,3"/>
+  </Style>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="CornerRadius" Value="11"/><Setter Property="Background" Value="White"/>
+   <Setter Property="BorderBrush" Value="#DCE6EB"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="20"/><Setter Property="Margin" Value="0,0,0,14"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="IsReadOnly" Value="True"/><Setter Property="Background" Value="#F3F7F9"/>
+   <Setter Property="Foreground" Value="#234456"/><Setter Property="Padding" Value="9,7"/>
+   <Setter Property="BorderBrush" Value="#D6E4E9"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="0,0,9,0"/>
+  </Style>
+  <Style TargetType="ComboBox">
+   <Setter Property="Padding" Value="9,6"/><Setter Property="MinHeight" Value="34"/>
+   <Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Foreground" Value="#102A3A"/>
+   <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#BFD1DB"/>
+  </Style>
+ </Window.Resources>
+ <Window.Icon><StaticResource ResourceKey="Mark"/></Window.Icon>
+ <Grid Background="#F3F7F9">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="218"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <Border Background="#102A3A">
+   <DockPanel Margin="18,23,18,18" LastChildFill="False">
+    <StackPanel DockPanel.Dock="Top">
+     <StackPanel Orientation="Horizontal" Margin="4,0,0,35">
+      <Image Width="39" Height="39" Source="{StaticResource Mark}"/>
+      <TextBlock Text="Seaglass" FontSize="25" Foreground="White" VerticalAlignment="Center" FontWeight="SemiBold" Margin="9,0,0,2"/>
+     </StackPanel>
+     <StackPanel Name="Navigation">
+      <Button Name="PlayTab" Style="{StaticResource Nav}" Content="Play"/>
+      <Button Name="GraphicsTab" Style="{StaticResource Nav}" Content="Graphics"/>
+      <Button Name="SavesTab" Style="{StaticResource Nav}" Content="Saved games"/>
+     </StackPanel>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom">
+     <TextBlock Foreground="#75E1C5" Text="GRAPHICS ADAPTER" FontSize="11" FontWeight="Bold" Margin="6,0,0,8"/>
+     <TextBlock Name="Device" TextWrapping="Wrap" Foreground="#F6FAFC" FontWeight="SemiBold" Margin="6,0,4,4"/>
+     <TextBlock Name="Memory" FontSize="13" Foreground="#A8C3D0" Margin="6,0,4,10"/>
+     <Border Background="#244556" Height="1" Margin="6,5,6,16"/>
+     <TextBlock Text="Console profile" FontWeight="SemiBold" Foreground="White" Margin="6,0,0,8"/>
+     <ComboBox Name="ConsoleChoice" AutomationProperties.Name="Console profile" Margin="5,0,5,0"/>
+     <TextBlock Name="Advice" TextWrapping="Wrap" Foreground="#ABC8D6" FontSize="12" Margin="6,7,5,2"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Grid Grid.Column="1">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <StackPanel Margin="30,22,22,16">
+    <TextBlock Name="Heading" FontWeight="SemiBold" FontSize="27"/>
+    <TextBlock Name="Summary" Style="{StaticResource Body}" Margin="0,5,0,0"/>
+   </StackPanel>
+   <ScrollViewer Grid.Row="1" Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid Name="Panels" Margin="30,2,28,12">
+     <StackPanel Name="PlayPage">
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Game folder" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock Style="{StaticResource Body}" Margin="0,4,0,13" Text="Choose your installed game. Play builds the Fast renderer on first use."/>
+        <DockPanel><Button Name="PickFolder" DockPanel.Dock="Right" Content="Choose folder…" Background="#08735F" Foreground="White"/><TextBox Name="GamePath" AutomationProperties.Name="Game path"/></DockPanel>
+        <WrapPanel Margin="0,10,0,0"><Button Name="PickGame" Content="Choose EXE" Margin="0,0,9,0"/><Button Name="Validate" Content="Check files"/></WrapPanel>
+        <TextBlock Text="Renderer" FontWeight="SemiBold" Margin="0,18,0,7"/>
+        <DockPanel><Button Name="PickEngine" DockPanel.Dock="Right" Content="Browse…"/><TextBox Name="EnginePath" AutomationProperties.Name="Renderer path"/></DockPanel>
+        <WrapPanel Margin="0,10,0,0"><Button Name="Auto" Content="Use Fast" Margin="0,0,9,0"/><Button Name="Prepare" Content="Prepare shaders"/></WrapPanel>
+       </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}" Background="#E2F4F0" BorderBrush="#CDE9E1">
+       <StackPanel>
+        <TextBlock Text="First launch" Foreground="#15584E" FontWeight="SemiBold" FontSize="16"/>
+        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Setup downloads source and graphics libraries, then prepares shaders. Missing build tools need approval and several GB of space. Your saves and cache stay in a separate local profile."/>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+     <StackPanel Name="GraphicsPage" Visibility="Collapsed">
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Presets" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock Style="{StaticResource Body}" Margin="0,4,0,12" Text="Presets replace the current selections, including console profile. You can adjust any setting before saving."/>
+        <WrapPanel><Button Name="Suggested" Content="GPU suggestion" Margin="0,0,8,7"/><Button Name="Fast" Content="1440p Fast" Margin="0,0,8,7"/><Button Name="Double" Content="1440p + 2×" Margin="0,0,0,7"/></WrapPanel>
+        <WrapPanel Margin="0,4,0,0"><Button Name="Export" Content="Export profile" Margin="0,0,8,0"/><Button Name="Import" Content="Import profile"/></WrapPanel>
+       </StackPanel>
+      </Border>
+      <StackPanel Name="Editor"/>
+     </StackPanel>
+     <StackPanel Name="SavesPage" Visibility="Collapsed">
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Back up or import" FontWeight="SemiBold" FontSize="18"/>
+        <TextBlock Style="{StaticResource Body}" Margin="0,7,0,16" Text="Close the game first. Backups go into a new dated folder. To import, select that folder or a trusted saves folder. Seaglass keeps the previous saves alongside the replacement."/>
+        <WrapPanel><Button Name="Backup" Content="Back up saves" Margin="0,0,8,0"/><Button Name="Restore" Content="Import saves…"/></WrapPanel>
+       </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Profile folder" FontWeight="SemiBold" FontSize="18"/>
+        <TextBox Name="DataPath" Margin="0,12,0,12" TextWrapping="Wrap" AutomationProperties.Name="Profile folder"/>
+        <Button Name="OpenFolder" Content="Open folder" HorizontalAlignment="Left"/>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+    </Grid>
+   </ScrollViewer>
+   <Border Grid.Row="2" Background="White" BorderThickness="0,1,0,0" BorderBrush="#D5E4E9" Padding="25,16">
+    <DockPanel>
+     <Button Name="Launch" DockPanel.Dock="Right" Content="Play" Background="#08735F" Foreground="White" Padding="30,11"/>
+     <Button Name="Save" DockPanel.Dock="Right" Content="Save profile" Margin="0,0,10,0"/>
+     <TextBlock Name="Status" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" Foreground="#456171" Margin="0,0,12,0"/>
+    </DockPanel>
+   </Border>
+  </Grid>
+ </Grid>
+</Window>

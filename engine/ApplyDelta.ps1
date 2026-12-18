@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Apply only the reviewed Seaglass patch to a fresh, disposable upstream tree.
+# The caller verifies the source archive. Git blob IDs below check exact file bytes.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)][string]$SourceRoot,
+    [Parameter(Mandatory = $true)][string]$Patch
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$expectedPatch = 'b3072e0d5d05d9067593af08985e007dc54c49d2236816bcab84d8d3fa259704'
+$expectedManifest = 'd248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d'
+$utf8 = [Text.UTF8Encoding]::new($false, $true)
+$lf = [char]10
+
+function Get-DeltaDigest([byte[]]$Bytes, [switch]$GitBlob) {
+    if ($GitBlob) { $hash = [Security.Cryptography.SHA1]::Create() }
+    else { $hash = [Security.Cryptography.SHA256]::Create() }
+    try {
+        if ($GitBlob) {
+            $header = [Text.Encoding]::ASCII.GetBytes("blob " + $Bytes.Length + [char]0)
+            [void]$hash.TransformBlock($header, 0, $header.Length, $header, 0)
+        }
+        [void]$hash.TransformFinalBlock($Bytes, 0, $Bytes.Length)
+        return [BitConverter]::ToString($hash.Hash).Replace('-', '').ToLowerInvariant()
+    } finally { $hash.Dispose() }
+}
+
+function Assert-DeltaEntry([string]$Path, [bool]$Directory) {
+    $flags = [IO.File]::GetAttributes($Path)
+    if (($flags -band [IO.FileAttributes]::ReparsePoint) -or
+        ($flags -band [IO.FileAttributes]::Device) -or
+        ([bool]($flags -band [IO.FileAttributes]::Directory) -ne $Directory)) {
+        throw "Expected a normal, unlinked entry at $Path"
+    }
+}
+
+function Get-DeltaTarget([string]$Relative, [bool]$NewFile) {
+    # No quoted names, aliases, dot components, drive letters or alternate streams.
+    if ($Relative -cnotmatch '\A(?:apps/larp|crates/larp-(?:core|game|gpu|hle|shader|ultrawide))/(?:[a-z][a-z0-9_]*/)*(?:[a-z][a-z0-9_]*\.rs|Cargo\.toml)\z' -or
+        $Relative -match '(?:^|/)(?:con|nul|prn|aux|com[0-9]|lpt[0-9])(?:/|\.|$)') {
+        throw "Unexpected source path in patch: $Relative"
+    }
+    $path = $root
+    $parts = $Relative.Split('/')
+    for ($n = 0; $n -lt $parts.Length - 1; $n++) {
+        $path = [IO.Path]::Combine($path, $parts[$n])
+        Assert-DeltaEntry $path $true
+    }
+    $leaf = $parts[-1]
+    $target = [IO.Path]::Combine($path, $leaf)
+    if ($NewFile) {
+        if ([IO.Directory]::GetFileSystemEntries($path, $leaf).Length -ne 0) {
+            throw "A new file already exists: $Relative"
+        }
+    } else {
+        Assert-DeltaEntry $target $false
+    }
+    return $target
+}
+
+$root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SourceRoot)
+$patchPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Patch)
+foreach ($path in @($root, $patchPath)) {
+    if ($path -notmatch '\A[A-Za-z]:\\[^:]+\z') { throw 'Use local source and patch paths.' }
+    $parent = [IO.Directory]::GetParent($path)
+    while ($null -ne $parent) {
+        Assert-DeltaEntry $parent.FullName $true
+        $parent = $parent.Parent
+    }
+}
+Assert-DeltaEntry $root $true
+Assert-DeltaEntry $patchPath $false
+Assert-DeltaEntry ([IO.Path]::Combine($root, '.larp-root')) $false
+$manifest = [IO.Path]::Combine($root, 'Cargo.toml')
+Assert-DeltaEntry $manifest $false
+if ([IO.Directory]::GetFileSystemEntries($root, '.git').Length -or
+    [IO.Directory]::GetFileSystemEntries($root, 'target').Length -or
+    [IO.FileInfo]::new($manifest).Length -gt 65536 -or
+    (Get-DeltaDigest ([IO.File]::ReadAllBytes($manifest))) -cne $expectedManifest) {
+    throw 'Expected a fresh upstream source archive in a dedicated build folder.'
+}
+if ([IO.FileInfo]::new($patchPath).Length -gt 1MB) { throw 'Unexpected patch size.' }
+$bytes = [IO.File]::ReadAllBytes($patchPath)
+if ((Get-DeltaDigest $bytes) -cne $expectedPatch) {
+    throw 'The Seaglass patch failed verification. Restore the original file with unchanged line endings.'
+}
+
+# Split only at LF. Some deleted upstream lines contain a literal CR.
+$lines = $utf8.GetString($bytes).Split($lf)
+$end = $lines.Length - 1
+if ($lines[$end] -cne '') { throw 'Truncated patch.' }
+$plan = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase)
+$i = 0
+while ($i -lt $end) {
+    if ($lines[$i++] -cnotmatch '\Adiff --git a/([^ ]+) b/\1\z') { throw "Invalid file header at line $i." }
+    $relative = $Matches[1]
+    $new = $lines[$i] -ceq 'new file mode 100644'
+    if ($new) { $i++ }
+    if ($lines[$i++] -cnotmatch '\Aindex ([0-9a-f]{40})\.\.([0-9a-f]{40})( 100644)?\z') {
+        throw "Invalid blob index for $relative"
+    }
+    $baseId = $Matches[1]
+    $resultId = $Matches[2]
+    $oldHeader = "--- a/$relative"
+    if ($new) { $oldHeader = '--- /dev/null' }
+    if (($new -ne ($baseId -ceq ('0' * 40))) -or ($new -eq $Matches.ContainsKey(3)) -or
+        $lines[$i++] -cne $oldHeader -or $lines[$i++] -cne "+++ b/$relative") {
+        throw "Invalid file mode or inconsistent paths for $relative"
+    }
+    $target = Get-DeltaTarget $relative $new
+    $original = @('')
+    if (!$new) {
+        if ([IO.FileInfo]::new($target).Length -gt 4MB) { throw "Unexpected size for $relative" }
+        $bytes = [IO.File]::ReadAllBytes($target)
+        if ((Get-DeltaDigest $bytes -GitBlob) -cne $baseId) { throw "Source version mismatch: $relative" }
+        $original = $utf8.GetString($bytes).Split($lf)
+        if ($original[-1] -cne '') { throw "Expected a complete final line in $relative" }
+    }
+    $oldCount = $original.Length - 1
+    $cursor = 0
+    $result = [Collections.Generic.List[string]]::new()
+    $hunks = 0
+    while ($i -lt $end -and !$lines[$i].StartsWith('diff --git ')) {
+        if ($lines[$i++] -cnotmatch '\A@@ -([0-9]+),([0-9]+) \+([0-9]+),([0-9]+) @@(?: .*)?\z') {
+            throw "Malformed hunk at line $i in $relative"
+        }
+        $hunks++
+        $take = [int]$Matches[2]
+        $give = [int]$Matches[4]
+        $start = [int]$Matches[1] - [int]($take -gt 0)
+        $next = [int]$Matches[3] - [int]($give -gt 0)
+        if ($start -lt $cursor -or $start + $take -gt $oldCount -or
+            $next -ne $result.Count + $start - $cursor) { throw "Bad hunk range in $relative" }
+        while ($cursor -lt $start) { $result.Add($original[$cursor++]) }
+        while ($cursor -lt $start + $take -or $result.Count -lt $next + $give) {
+            $line = $lines[$i++]
+            if (!$line.Length -or ' +-'.IndexOf($line[0]) -lt 0) { throw "Bad patch line $i in $relative" }
+            $body = $line.Substring(1)
+            if ($line[0] -ne '+') {
+                if ($cursor -ge $start + $take -or ![string]::Equals($original[$cursor], $body, [StringComparison]::Ordinal)) {
+                    throw "Mismatched context at patch line $i in $relative"
+                }
+                $cursor++
+            }
+            if ($line[0] -ne '-') {
+                if ($result.Count -ge $next + $give) { throw "Hunk too long in $relative" }
+                $result.Add($body)
+            }
+        }
+    }
+    if (!$hunks) { throw "Missing hunks for $relative" }
+    while ($cursor -lt $oldCount) { $result.Add($original[$cursor++]) }
+    $result.Add('')
+    $updated = $utf8.GetBytes([string]::Join([string]$lf, $result.ToArray()))
+    if ((Get-DeltaDigest $updated -GitBlob) -cne $resultId) { throw "Result mismatch for $relative" }
+    $plan.Add($relative, @{ Target = $target; New = $new; Bytes = $updated })
+}
+if ($plan.Count -ne 42) { throw 'Incomplete source patch.' }
+
+# Do not touch the extracted tree until all 42 preimages and results check out.
+# Publish via same-directory moves to avoid following or truncating existing links.
+foreach ($entry in $plan.Values) {
+    $temp = [IO.Path]::Combine([IO.Path]::GetDirectoryName($entry.Target), [IO.Path]::GetRandomFileName())
+    $stream = [IO.File]::Open($temp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try {
+        try { $stream.Write($entry.Bytes, 0, $entry.Bytes.Length) } finally { $stream.Dispose() }
+        if ($entry.New) { [IO.File]::Move($temp, $entry.Target) }
+        else { [IO.File]::Replace($temp, $entry.Target, [NullString]::Value) }
+    } finally {
+        if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
+    }
+}
+Write-Verbose 'Verified and applied all 42 Seaglass source changes.'
