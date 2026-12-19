@@ -15,6 +15,11 @@ $files = @(Get-ChildItem -LiteralPath $generated -File | Where-Object {
     $_.BaseName -notin $skip -and $_.Name -cmatch '^[0-9a-f]{16}\.(?:mesh|pixel|vertex|compute)\.(?:dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
 })
 if ($files.Count -ne 182) { throw "Expected 182 primary shader pack files. Got $($files.Count)." }
+# Only the primary pack belongs here. The optional NVIDIA variant is copied separately.
+$compiled = @($files | Where-Object { $_.Extension -eq '.dxil' -and $_.Length -gt 0 })
+if ($compiled.Count -ne 96 -or 'b1eb5db361c10621.compute.dxil' -notin $compiled.Name) {
+    throw 'The shader pack must include all 96 main shaders, including the corrected local-light shader.'
+}
 foreach ($f in $files) { [IO.File]::Copy($f.FullName,(Join-Path $pack $f.Name)) }
 [IO.File]::Copy((Join-Path $generated $od),(Join-Path $pack $od))
 Write-Host 'Building the 15 Seaglass Fast shadow overrides...'

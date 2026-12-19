@@ -30,7 +30,13 @@ namespace Seaglass
             string file = Path.Combine(Root, "paths.txt");
             if (!File.Exists(file) || new FileInfo(file).Length > 65536) return;
             var rows = File.ReadAllLines(file);
-            if (rows.Length == 2) { Engine = rows[0]; Game = rows[1]; }
+            if (rows.Length == 2) {
+                Engine = rows[0];
+                Game = rows[1];
+                // Migrate only the previous managed target. Keep custom installations as selected.
+                string previous = Path.Combine(Root, "Fast077-v1", "renderer", "vodka.exe");
+                if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
+            }
         }
         internal static void Write(string file, string contents)
         {
@@ -75,7 +81,7 @@ namespace Seaglass
                 throw new FileNotFoundException("Cannot find the selected " + label + " executable.");
             return full;
         }
-        internal string InstallerRoot { get { return Path.Combine(Root, "Fast077-v1"); } }
+        internal string InstallerRoot { get { return Path.Combine(Root, "Fast081-v1"); } }
         internal string Managed { get { return Path.Combine(InstallerRoot,"renderer","vodka.exe"); } }
         internal bool Automatic { get { return Engine == "" || String.Equals(Engine,Managed,StringComparison.OrdinalIgnoreCase); } }
         internal string GameIn(string directory)

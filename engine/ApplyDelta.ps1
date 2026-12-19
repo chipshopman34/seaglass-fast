@@ -8,7 +8,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$expectedPatch = 'b3072e0d5d05d9067593af08985e007dc54c49d2236816bcab84d8d3fa259704'
+$expectedPatch = 'f6eb83b1fed6467b519bed0f0a270a1564623b893cb0599b931e8557ec6bbd78'
 $expectedManifest = 'd248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $lf = [char]10
@@ -37,8 +37,9 @@ function Assert-DeltaEntry([string]$Path, [bool]$Directory) {
 
 function Get-DeltaTarget([string]$Relative, [bool]$NewFile) {
     # No quoted names, aliases, dot components, drive letters or alternate streams.
-    if ($Relative -cnotmatch '\A(?:apps/larp|crates/larp-(?:core|game|gpu|hle|shader|ultrawide))/(?:[a-z][a-z0-9_]*/)*(?:[a-z][a-z0-9_]*\.rs|Cargo\.toml)\z' -or
-        $Relative -match '(?:^|/)(?:con|nul|prn|aux|com[0-9]|lpt[0-9])(?:/|\.|$)') {
+    if ($Relative -cne 'shaders/replace/b1eb5db361c10621.compute.hlsl' -and
+        ($Relative -cnotmatch '\A(?:apps/larp|crates/larp-(?:core|game|gpu|hle|overlay|shader|ultrawide))/(?:[a-z][a-z0-9_]*/)*(?:[a-z][a-z0-9_]*\.rs|Cargo\.toml)\z' -or
+        $Relative -match '(?:^|/)(?:con|nul|prn|aux|com[0-9]|lpt[0-9])(?:/|\.|$)')) {
         throw "Unexpected source path in patch: $Relative"
     }
     $path = $root
@@ -156,9 +157,9 @@ while ($i -lt $end) {
     if ((Get-DeltaDigest $updated -GitBlob) -cne $resultId) { throw "Result mismatch for $relative" }
     $plan.Add($relative, @{ Target = $target; New = $new; Bytes = $updated })
 }
-if ($plan.Count -ne 42) { throw 'Incomplete source patch.' }
+if ($plan.Count -ne 54) { throw 'Incomplete source patch.' }
 
-# Do not touch the extracted tree until all 42 preimages and results check out.
+# Do not touch the extracted tree until all 54 preimages and results check out.
 # Publish via same-directory moves to avoid following or truncating existing links.
 foreach ($entry in $plan.Values) {
     $temp = [IO.Path]::Combine([IO.Path]::GetDirectoryName($entry.Target), [IO.Path]::GetRandomFileName())
@@ -171,4 +172,4 @@ foreach ($entry in $plan.Values) {
         if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
     }
 }
-Write-Verbose 'Verified and applied all 42 Seaglass source changes.'
+Write-Verbose 'Verified and applied all 54 Seaglass source changes.'

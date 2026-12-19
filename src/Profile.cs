@@ -69,10 +69,8 @@ namespace Seaglass
         internal static Profile Fast(bool doubled)
         {
             var p = new Profile();
-            if (doubled) {
-                p["frame_rate"] = "144";
-                p["frame_generation"] = "2x";
-            }
+            p["frame_rate"] = doubled ? "144" : "120";
+            if (doubled) p["frame_generation"] = "2x";
             return p;
         }
         internal static Profile Suggested(Gpu gpu)
@@ -117,12 +115,13 @@ namespace Seaglass
         internal string Picture(string previous)
         {
             var output = new StringBuilder();
-            bool picture = false, found = false;
+            bool picture = false, found = false, panelScale = false;
             using (var input = new StringReader(previous)) {
                 string line;
                 while ((line = input.ReadLine()) != null) {
                     var name = line.Trim();
                     if (name.StartsWith("[")) {
+                        if (picture && !panelScale) output.AppendLine("panel_scale = 75%");
                         picture = String.Equals(name, "[picture]", StringComparison.OrdinalIgnoreCase);
                         if (picture) {
                             if (found) throw new InvalidDataException("Duplicate picture section in local settings.");
@@ -133,12 +132,15 @@ namespace Seaglass
                     }
                     if (picture) {
                         var key = name.Split('=')[0].Trim().ToLowerInvariant();
+                        if (key == "panel_scale") panelScale = true;
                         if (data.ContainsKey(key) && !Session.Contains(key)) continue;
                     }
                     output.AppendLine(line);
                 }
             }
             if (!found) WriteSection(output);
+            // The compact F9 default is set once. Preserve all later in-game size edits.
+            if ((!found || picture) && !panelScale) output.AppendLine("panel_scale = 75%");
             return output.ToString();
         }
         void WriteSection(StringBuilder output)

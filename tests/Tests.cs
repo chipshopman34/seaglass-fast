@@ -43,7 +43,7 @@ namespace Seaglass
             state.Load(small);
             Expect(state.Options["console"] == "series-x", "manual override survives restart");
             var native = Profile.Fast(false);
-            Expect(native["upscaler_mode"] == "native" && native["frame_rate"] == "60" && native["frame_generation"] == "off","fast");
+            Expect(native["upscaler_mode"] == "native" && native["frame_rate"] == "120" && native["frame_generation"] == "off","fast");
             var doubled = Profile.Fast(true);
             Expect(doubled["frame_rate"] == "144" && doubled["frame_generation"] == "2x","2x preset");
             foreach (string limit in new[]{"30","40","50","60","120","144","240","uncapped"}) {
@@ -59,6 +59,12 @@ namespace Seaglass
             string ini = native.Picture("[controls]\nframe_rate = my binding\n[picture]\nframe_rate = 30\nextra = 10\n");
             Expect(ini.Contains("extra = 10") && ini.Contains("frame_rate = my binding") && !ini.Contains("frame_rate = 30"),"ini merge");
             Expect(ini == native.Picture(ini), "stable serialization");
+            Expect(native.Picture("").Contains("panel_scale = 75%"), "compact F9 on first launch");
+            string stored = native.Picture("[picture]\nPanel_Scale = 100%\n[controls]\n");
+            Expect(stored.Contains("Panel_Scale = 100%") && !stored.Contains("panel_scale = 75%"), "keep F9 size choice");
+            string inherited = native.Picture("[picture]\n[controls]\npanel_scale = 125%\n");
+            Expect(inherited.Contains("panel_scale = 75%" + Environment.NewLine + "[controls]") &&
+                inherited == native.Picture(inherited), "upgrade F9 size only in picture section");
             Reject(()=> native.Picture("[picture]\n[picture]\n"),"duplicate picture group");
         }
         static void CheckPlans(string root)
@@ -108,11 +114,26 @@ namespace Seaglass
             state.Game = state.GameIn(game);
             state.CheckGame();
             Expect(!Bootstrap.Installed(state),"no renderer installed");
+            var gpu = new Gpu("Adapter",16,false);
+            string expectedGame = state.Game;
+            state.Engine = Path.Combine(home, "Fast077-v1", "renderer", "vodka.exe");
+            state.Save();
+            state.Load(gpu);
+            Expect(state.Automatic && state.Game == expectedGame && state.Managed == Path.Combine(home,
+                "Fast081-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
+            string custom = Path.Combine(root, "external", "Fast077-v1", "renderer", "vodka.exe");
+            state.Engine = custom;
+            state.Save();
+            state.Load(gpu);
+            Expect(!state.Automatic && state.Engine == custom, "custom renderer unaffected by update");
+            state.Engine = "";
             var setup = Bootstrap.Setup(state);
             Expect(!setup.Arguments.Contains(state.Game) && setup.Arguments.Contains("-OfferInstall") &&
                 !setup.UseShellExecute, "isolated first run");
             foreach (var part in Bootstrap.Parts)
                 Expect(File.Exists(Path.Combine(setup.WorkingDirectory,part)),"setup part "+part);
+            string script = File.ReadAllText(Path.Combine(setup.WorkingDirectory, "Setup.ps1"));
+            Expect(script.Contains(Bootstrap.Version) && script.Contains(Path.GetFileName(state.InstallerRoot)), "launcher and setup agree");
             var engine = Path.GetDirectoryName(state.Managed);
             state.Engine = state.Managed;
             Fixture(engine,"vodka.exe");
@@ -123,7 +144,6 @@ namespace Seaglass
             Expect(!Bootstrap.Installed(state), "empty reflex library");
             Fixture(engine,@"streamline\sl.reflex.dll");
             Expect(Bootstrap.Installed(state) && state.Automatic, "verified local engine");
-            var gpu = new Gpu("Adapter",16,false);
             Expect(!Bootstrap.Prepared(state,gpu),"preparation needed");
             Bootstrap.RecordPreparation(state,gpu);
             Fixture(state.Cache,@"shaders\sample",@"pipelines\known-pipelines.bin");

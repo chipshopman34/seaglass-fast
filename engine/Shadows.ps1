@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Build the Fast shadow variants in a private, newly staged renderer pack.
-# Inputs are the caller's verified v0.7.7 tree and its compiled stock pack.
+# Inputs are the caller's verified v0.8.1 tree and its compiled stock pack.
 # Only identifiers and digests are distributed here. No embedded shader source.
 [CmdletBinding()]
 param(

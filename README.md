@@ -1,6 +1,16 @@
 # Seaglass Fast
 
-A Windows launcher that builds a customized renderer locally from a pinned version of [VODKA](https://github.com/skuza-oss/vodka/tree/6a4f304a73eb96a7ba3504a956ec93f4d6527614). The Fast changes cover frame pacing, render work scheduling, GPU resource binding, shader compilation, shadows and the F9 and F10 overlays. You need your own compatible, authorized installation of the game.
+[Download the 0.8.1 tester ZIP](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.8.1/Seaglass-Fast-Testers.zip) · [Release notes and source](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.8.1)
+
+A Windows launcher that builds a customized renderer locally from a pinned version of [VODKA](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b). The Fast changes cover frame pacing, render work scheduling, GPU resource binding, shader compilation, shadows and the F9 and F10 overlays. You need your own compatible, authorized installation of the game.
+
+## What's new in 0.8.1
+
+- **F9** cycles through a compact FPS meter, detailed performance counters and the hidden state. The compact view shows frame time, 1% lows and a live graph when samples are available. With frame generation active it also identifies the real frame rate.
+- **F10** opens a new settings menu with a sidebar, grouped controls and an explanation of the selected setting. New profiles start with the F9 meter at 75% scale. Change it in **Display**. Existing size choices are preserved.
+- The renderer includes a local-light shadow correction, adaptive buffering for voices that repeatedly run short of audio, and changes to streaming and GPU memory handling. Please report any remaining crackle or blocky shadows with your GPU, the scene and the lighting conditions.
+
+**Upgrading from v0.1.0** — Extract the new ZIP into a fresh folder. Open the new Seaglass.exe and choose **Use Fast** if you previously selected another renderer. Automatic setup builds 0.8.1 in its own folder. The launcher retains your game path, profile, saves and cache directories. The first launch can prepare new shaders. Keep the old folder until you have tested the update.
 
 ## First launch
 
@@ -17,7 +27,7 @@ The GPU suggestion favors Series S for integrated adapters, unknown hardware or 
 
 | Preset | Console | Output | Rendering | FPS limit | Frame generation |
 | --- | --- | --- | --- | --- | --- |
-| 1440p Fast | Series X | 2560 × 1440 | DLSS native | 60 | Off |
+| 1440p Fast | Series X | 2560 × 1440 | DLSS native | 120 | Off |
 | 1440p + 2× | Series X | 2560 × 1440 | DLSS native | 144 | DLSS 2× |
 | GPU suggestion | Depends on adapter | 1080p or 1440p | Hardware-dependent | 30, 40 or 60 | Off |
 
@@ -35,9 +45,9 @@ The launcher's own state lives in `%LOCALAPPDATA%\SeaglassLauncher`. Paths stay 
 ## What setup does
 
 - Seaglass checks for Microsoft Visual Studio 2022 C++ Build Tools, a Windows SDK with DXC and the Rustup toolchain `1.98.1-x86_64-pc-windows-msvc`. On computers without WinGet, use Visual Studio Installer with the Desktop development with C++ workload and [Rustup](https://rustup.rs/). Install that toolchain with rustfmt and Clippy.
-- Setup downloads VODKA 0.7.7 source at the revision in [Source.ps1](engine/Source.ps1) and checks the archive digest. It verifies the source patch and original and resulting file identifiers, then builds the modified renderer with locked Cargo dependencies. It compiles the replacement shader pack locally, including 15 Fast shadow variants. The compiler and CPU target can affect the output. This release uses x86-64-v3 for compatibility.
+- Setup downloads VODKA 0.8.1 source at the revision in [Source.ps1](engine/Source.ps1) and checks the archive digest. It verifies the source patch and original and resulting file identifiers, then builds the modified renderer with locked Cargo dependencies. It compiles the replacement shader pack locally, including 15 Fast shadow variants. The compiler and CPU target can affect the output. This release uses x86-64-v3 for compatibility.
 - The checked upstream runtime installer downloads Direct3D 12 Agility SDK, SDL3, DLSS, Streamline including Reflex, Ray Reconstruction, FSR and XeSS files from their publishers. Their own license terms apply. These downloads are separate from the ZIP. No game files, compiled renderer, game caches, mod menus or vendor DLLs are bundled.
-- The managed installation lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast077-v1\renderer`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
+- The managed installation lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast081-v1\renderer`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
 - To use a different compatible renderer, select **Browse** next to Renderer. Choose only trusted files. **Use Fast** returns to the managed installation. The launcher requests that mods be disabled. External installations may have their own settings and behavior.
 
 ## Build from source

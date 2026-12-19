@@ -265,7 +265,7 @@ namespace Seaglass
             bool warm = prepare || (auto && (install || !Bootstrap.Prepared(state,device)));
             string caption = prepare ? "Prepare shaders" : install ? "Set up and play" : "Play";
             string detail = install ?
-                "Build Seaglass Fast on this computer?\n\nSetup will download pinned VODKA 0.7.7 source from GitHub, apply the included changes, compile it and fetch runtime files from their publishers. This requires internet and several GB of space. You will be asked before installing missing Microsoft or Rust tools.\n\n" :
+                "Build Seaglass Fast on this computer?\n\nSetup will download pinned VODKA 0.8.1 source from GitHub, apply the included changes, compile it and fetch runtime files from their publishers. This requires internet and several GB of space. You will be asked before installing missing Microsoft or Rust tools.\n\n" :
                 "Run this trusted renderer and its installed components?\n\n" + state.Engine + "\n\n";
             if (warm) detail += prepare ? "Prepare shaders, then stop.\n\n" : "After shader preparation, the game will start automatically.\n\n";
             if (MessageBox.Show(View,detail + "Game\n" + state.Game,caption,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;

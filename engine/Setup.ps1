@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [CmdletBinding()]
 param(
-    [string]$Root = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SeaglassLauncher\Fast077-v1'),
+    [string]$Root = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SeaglassLauncher\Fast081-v1'),
     [switch]$OfferInstall,
     [switch]$OfflineBuild
 )
@@ -11,7 +11,7 @@ $Root = [IO.Path]::GetFullPath($Root)
 if ($Root -notmatch '^[A-Za-z]:\\' -or $Root.Length -gt 113) { throw 'Use a short local build folder.' }
 $target = Join-Path $Root 'renderer'
 $pending = Join-Path $Root 'prepared'
-$version = 'seaglass-fast-077-community-1'
+$version = 'seaglass-fast-081-community-1'
 function Test-ManagedRenderer([string]$folder) {
     $id = Join-Path $folder 'build.txt'
     $binary = Join-Path $folder 'vodka.exe'
