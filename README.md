@@ -2,7 +2,9 @@
 
 [Download the 0.8.1 tester ZIP](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.8.1/Seaglass-Fast-Testers.zip) · [Release notes and source](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.8.1)
 
-A Windows launcher that builds a customized renderer locally from a pinned version of [VODKA](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b). The Fast changes cover frame pacing, render work scheduling, GPU resource binding, shader compilation, shadows and the F9 and F10 overlays. You need your own compatible, authorized installation of the game.
+**Seaglass Fast is a Windows launcher and custom renderer focused on smooth frame pacing at native 1440p.** It changes how CPU threads divide rendering work, how the GPU gets its resources and how shaders compile. Setup builds 15 custom shadow shader variants on your PC. You can watch frame times with **F9** and tune graphics with **F10**.
+
+Seaglass builds on [VODKA 0.8.1](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b) by skuza and contributors. You can inspect the [renderer changes](engine/seaglass.patch), [shadow shader changes](engine/Shadows.ps1) and [full credits](NOTICE.md). You need your own compatible, authorized installation of the game.
 
 ## What's new in 0.8.1
 
@@ -11,6 +13,18 @@ A Windows launcher that builds a customized renderer locally from a pinned versi
 - The renderer includes a local-light shadow correction, adaptive buffering for voices that repeatedly run short of audio, and changes to streaming and GPU memory handling. Please report any remaining crackle or blocky shadows with your GPU, the scene and the lighting conditions.
 
 **Upgrading from v0.1.0** — Extract the new ZIP into a fresh folder. Open the new Seaglass.exe and choose **Use Fast** if you previously selected another renderer. Automatic setup builds 0.8.1 in its own folder. The launcher retains your game path, profile, saves and cache directories. The first launch can prepare new shaders. Keep the old folder until you have tested the update.
+
+### City driving test
+
+On an RTX 5080, the new Seaglass development build averaged **4.2% more FPS** than the previous Fast build. Frames taking more than 50 ms dropped from 20 to 9.
+
+| Two runs per build | Previous Fast | Fast 0.8.1 test |
+| --- | ---: | ---: |
+| Average FPS | 46.4 | 48.3 |
+| 1% low FPS | 21.4 | 22.9 |
+| 99th percentile frame time | 42.5 ms | 39.8 ms |
+
+Both Seaglass builds followed the same 172-second city route twice with warm caches, native 2560×1440, DLAA, hardware ray tracing, full textures and frame generation off. These results cover one PC and one route. Performance varies by hardware and scene.
 
 ## First launch
 
