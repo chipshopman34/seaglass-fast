@@ -134,6 +134,11 @@ namespace Seaglass
                 Expect(File.Exists(Path.Combine(setup.WorkingDirectory,part)),"setup part "+part);
             string script = File.ReadAllText(Path.Combine(setup.WorkingDirectory, "Setup.ps1"));
             Expect(script.Contains(Bootstrap.Version) && script.Contains(Path.GetFileName(state.InstallerRoot)), "launcher and setup agree");
+            var vsInstall = File.ReadLines(Path.Combine(setup.WorkingDirectory, "Toolchain.ps1"))
+                .Single(line => line.Contains("Install-SeaglassPrerequisite 'Microsoft.VisualStudio.2022.BuildTools'"));
+            Expect(vsInstall.Contains("--wait") && vsInstall.Contains("--add Microsoft.VisualStudio.Workload.VCTools") &&
+                vsInstall.Contains("--includeRecommended") && !vsInstall.Contains("--norestart"),
+                "interactive Visual Studio installation uses supported arguments");
             var engine = Path.GetDirectoryName(state.Managed);
             state.Engine = state.Managed;
             Fixture(engine,"vodka.exe");

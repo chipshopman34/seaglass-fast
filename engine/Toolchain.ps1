@@ -94,7 +94,7 @@ if (!$msvc -or !$dxc) {
     if (!$dxc) { $missing += 'Windows SDK with x64 DXC and libraries' }
     $detail = "Missing $($missing -join ' and ')."
     Confirm-SeaglassInstall "$detail Open WinGet to install Microsoft Visual Studio 2022 Build Tools with the C++ workload and recommended Windows SDK? This downloads several GB, requires administrator approval and may need a restart. If Build Tools is already installed, use Visual Studio Installer to modify it." "$detail $vsHelp"
-    Install-SeaglassPrerequisite 'Microsoft.VisualStudio.2022.BuildTools' '--wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended' $vsHelp
+    Install-SeaglassPrerequisite 'Microsoft.VisualStudio.2022.BuildTools' '--wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended' $vsHelp
     $dxc = Find-SeaglassDxc
     if (!(Test-SeaglassMsvc) -or !$dxc) { throw $vsHelp }
 }
