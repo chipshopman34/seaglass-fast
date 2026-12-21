@@ -3,12 +3,17 @@ using System;
 using System.IO;
 using System.Text;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Markup;
 using Microsoft.Win32;
+
+[assembly: System.Reflection.AssemblyVersion("0.8.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.8.3.0")]
+[assembly: System.Reflection.AssemblyProduct("Seaglass Fast")]
 
 namespace Seaglass
 {
@@ -56,9 +61,23 @@ namespace Seaglass
             BuildEditor();
             Apply(state.Options);
             Page("Play");
-            foreach (var name in new[]{"Play","Graphics","Saves"}) Bind(name + "Tab", () => Page(name));
+            foreach (var name in new[]{"Play","Graphics","Gameplay","Saves"}) Bind(name + "Tab", () => Page(name));
             Bind("PickFolder", Folder);
             Bind("Auto", () => { state.Engine = ""; ReflectEngine(); Changed(); });
+            var preload = Find<CheckBox>("PreloadAll");
+            var banner = Find<CheckBox>("StartupBannerOnly");
+            preload.IsChecked = state.PreloadAll;
+            banner.IsChecked = state.StartupBannerOnly;
+            preload.Click += (s,e) => { state.PreloadAll = preload.IsChecked == true; Changed(); };
+            banner.Click += (s,e) => { state.StartupBannerOnly = banner.IsChecked == true; Changed(); };
+            BindOption("DemandHigh", state.DemandHigh, on => state.DemandHigh = on);
+            BindOption("DeferredClose", state.DeferredClose, on => state.DeferredClose = on);
+            BindOption("ReuseRtSizes", state.ReuseRtSizes, on => state.ReuseRtSizes = on);
+            BindOption("SkipEmpty", state.SkipEmpty, on => state.SkipEmpty = on);
+            BindOption("TightVram", state.TightVram, on => state.TightVram = on);
+            BindOption("Traffic", state.Traffic, on => state.Traffic = on);
+            BindOption("Police", state.Police, on => state.Police = on);
+            Bind("UseFastGameplay", () => { state.Engine = ""; ReflectEngine(); Changed(); });
             Bind("PickEngine", () => Pick(true));
             Bind("PickGame", () => Pick(false));
             Bind("Fast", () => Apply(Profile.Fast(false)));
@@ -86,6 +105,12 @@ namespace Seaglass
         }
         internal T Find<T>(string name) where T : FrameworkElement { return (T)View.FindName(name); }
         static Brush Ink(string color) { return (Brush)new BrushConverter().ConvertFromString(color); }
+        void BindOption(string name, bool enabled, Action<bool> update)
+        {
+            var option = Find<CheckBox>(name);
+            option.IsChecked = enabled;
+            option.Click += (s,e) => { update(option.IsChecked == true); Changed(); };
+        }
         void Bind(string name, Action action)
         {
             Find<Button>(name).Click += (s,e) => {
@@ -102,19 +127,20 @@ namespace Seaglass
         }
         internal void Page(string name)
         {
-            foreach (string key in new[]{"Play","Graphics","Saves"}) {
+            foreach (string key in new[]{"Play","Graphics","Gameplay","Saves"}) {
                 bool active = name == key;
                 Find<StackPanel>(key + "Page").Visibility = active ? Visibility.Visible : Visibility.Collapsed;
                 var tab = Find<Button>(key + "Tab");
                 tab.Background = Ink(active ? "#234C5B" : "Transparent");
                 tab.Foreground = Ink(active ? "#8FF2D7" : "#D8E9EF");
             }
-            Find<TextBlock>("Heading").Text = name == "Play" ? "Play" : name == "Graphics" ? "Graphics" : "Saved games";
+            Find<TextBlock>("Heading").Text = name == "Saves" ? "Saved games" : name;
             Find<ScrollViewer>("Viewport").ScrollToTop();
         }
         static string Label(string item)
         {
             switch (item) {
+                case "beer rr": return "Beer RR (experimental)";
                 case "series-s": return "Series S";
                 case "series-x": return "Series X";
                 case "dlss": case "fsr": case "rcas": case "cas": return item.ToUpperInvariant();
@@ -153,9 +179,15 @@ namespace Seaglass
                     row.Children.Add(box);
                     row.Children.Add(new TextBlock { Text=f.Caption, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(0,0,6,0) });
                     card.Children.Add(row);
+                    if (f.Key == "ray_reconstruction") {
+                        card.Children.Add(new TextBlock {
+                            Text="Beer RR sends raw reflections to DLSS to reduce noise on chrome and wet surfaces. Requires Seaglass Fast and an NVIDIA RTX GPU. May use more VRAM and lower FPS. Restart to switch.",
+                            Style=(Style)View.Resources["Body"], Margin=new Thickness(0,7,0,2)
+                        });
+                    }
                 }
                 editors.Add(f.Key, box);
-                foreach (string choice in f.Choices) box.Items.Add(Label(choice));
+                foreach (string choice in f.Choices) box.Items.Add(f.Key == "ray_reconstruction" && choice == "on" ? "Standard" : Label(choice));
                 box.SelectionChanged += (sender,args) => {
                     if (loading || box.SelectedIndex < 0) return;
                     state.Options[f.Key] = f.Choices[box.SelectedIndex];
@@ -171,8 +203,22 @@ namespace Seaglass
             loading = false;
             Changed();
         }
+        void ShowGameplay()
+        {
+            bool managed = state.Automatic;
+            Find<CheckBox>("Traffic").IsEnabled = Find<CheckBox>("Police").IsEnabled = managed;
+            Find<Button>("UseFastGameplay").Visibility = managed ? Visibility.Collapsed : Visibility.Visible;
+            Find<TextBlock>("GameplaySummary").Text = !managed ? "Custom renderer selected" :
+                !state.FreeRoam ? "Both options are off" :
+                state.Traffic && state.Police ? "Next launch · Traffic and police" :
+                state.Traffic ? "Next launch · Traffic only" : "Next launch · Police only";
+            Find<TextBlock>("GameplayHelp").Text = !managed ?
+                "These options only run with Seaglass Fast. Switch back to Fast to use them." :
+                "Both pause during detected missions or wanted activity. The first launch with either option on downloads the VISE script runtime for game build 1.0.2.1. With both off, the standard renderer runs without it.";
+        }
         void Changed()
         {
+            ShowGameplay();
             var p = state.Options;
             string cap = p["frame_rate"] == "uncapped" ? "Uncapped" : p["frame_rate"] + " FPS cap";
             string scale = p["upscaler"] == "off" ? "Default scaling" : Label(p["upscaler"]) + " " + Label(p["upscaler_mode"]);
@@ -212,9 +258,13 @@ namespace Seaglass
         {
             var dlg = new OpenFileDialog { Filter="Windows executable|*.exe", Title=engine ? "Choose a trusted renderer" : "Choose the game executable" };
             if (dlg.ShowDialog(View) != true) return;
-            if (engine) state.Engine = dlg.FileName;
-            else state.Game = dlg.FileName;
-            ShowPath(engine ? "EnginePath":"GamePath", dlg.FileName);
+            if (engine) {
+                state.Engine = dlg.FileName;
+                ReflectEngine();
+            } else {
+                state.Game = dlg.FileName;
+                ShowPath("GamePath", state.Game);
+            }
             Changed();
         }
         void Export()
@@ -234,14 +284,24 @@ namespace Seaglass
                 Apply(next);
             }
         }
+        static void RequireStopped()
+        {
+            foreach (var name in new[] { "vodka", "larp", "game_scarlett_master" }) {
+                var processes = Process.GetProcessesByName(name);
+                foreach (var process in processes) process.Dispose();
+                if (processes.Length != 0) throw new InvalidOperationException("Save and close the running game first.");
+            }
+        }
         void Transfer(bool restore)
         {
+            RequireStopped();
             using (var dlg = new System.Windows.Forms.FolderBrowserDialog()) {
                 dlg.Description = restore ? "Pick a trusted saves folder or a Seaglass backup." : "Choose a destination outside the saves folder.";
                 dlg.ShowNewFolderButton = !restore;
                 if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
                 if (restore && MessageBox.Show(View,"Import this folder into your local profile? Existing saves will be kept in a separate folder.\n\n" + dlg.SelectedPath,
                     "Import saved games",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                RequireStopped();
                 string result = restore ? Saves.Restore(dlg.SelectedPath,state.SavesPath) : Saves.Backup(state.SavesPath,dlg.SelectedPath);
                 Status(restore ? "Saves imported." : "Backup complete.");
                 if (result != null) MessageBox.Show(View,result,restore ? "Previous saves" : "New backup");
@@ -254,21 +314,33 @@ namespace Seaglass
         }
         void Start(bool prepare)
         {
+            RequireStopped();
             state.CheckGame();
             state.Options.Check();
             bool auto = state.Automatic;
+            state.Options.CheckReflections(auto, device);
             if (auto && (state.Options["frame_warp"]=="on" || state.Options["neural_rendering"]=="on"))
                 throw new InvalidOperationException("Experimental NVIDIA add-ons require a separately configured renderer. Disable them for automatic setup.");
             if (auto) state.Engine = state.Managed;
             bool install = auto && !Bootstrap.Installed(state);
             if (!install) state.Plan(false);
-            bool warm = prepare || (auto && (install || !Bootstrap.Prepared(state,device)));
+            bool warm = Bootstrap.NeedsPreparation(state, device, prepare, install);
             string caption = prepare ? "Prepare shaders" : install ? "Set up and play" : "Play";
             string detail = install ?
                 "Build Seaglass Fast on this computer?\n\nSetup will download pinned VODKA 0.8.1 source from GitHub, apply the included changes, compile it and fetch runtime files from their publishers. This requires internet and several GB of space. You will be asked before installing missing Microsoft or Rust tools.\n\n" :
                 "Run this trusted renderer and its installed components?\n\n" + state.Engine + "\n\n";
-            if (warm) detail += prepare ? "Prepare shaders, then stop.\n\n" : "After shader preparation, the game will start automatically.\n\n";
+            if (!prepare && state.FreeRoam) {
+                string features = state.Traffic && state.Police ? "Calmer traffic and police grace period" :
+                    state.Traffic ? "Calmer traffic" : "Police grace period";
+                detail += features + " will run in single-player free roam. If needed, Seaglass will download and verify VISE 0.7.1 from GitHub in a separate folder. Game build 1.0.2.1 is required.\n\n";
+            }
+            if (state.PreloadAll) {
+                if (warm) detail += "Run full shader and pipeline preparation before launch. The first pass can take several minutes.\n\n";
+                if (!prepare) detail += "Load recorded pipelines during startup. This uses more RAM and can take longer. New scenes may still need additional pipelines.\n\n";
+            }
+            if (warm) detail += prepare ? "Stop after preparation without starting the game.\n\n" : "After shader preparation, the game will start automatically.\n\n";
             if (MessageBox.Show(View,detail + "Game\n" + state.Game,caption,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            RequireStopped();
             state.Save();
             if (install) {
                 Run(Bootstrap.Setup(state),"Setting up Fast. Follow the setup window.",() => {
@@ -280,35 +352,72 @@ namespace Seaglass
         }
         void Ready(bool warm, bool only)
         {
+            RequireStopped();
             var play = state.Plan(false);
             state.InstallSettings();
             if (warm) {
-                Run(state.Plan(true),"Preparing shaders. The first run may take a while.",() => {
+                string message = state.PreloadAll ? "Full preload — scanning game files…" : "Preparing shaders. The first run may take a while.";
+                Run(state.Plan(true),message,() => {
                     Bootstrap.RecordPreparation(state,device);
                     if (only) Status("Preparation finished.");
                     else Play(play);
-                });
+                },state.PreloadAll);
             } else Play(play);
         }
-        void Play(ProcessStartInfo play)
+        async void Play(ProcessStartInfo play)
         {
-            Run(play,"Renderer running.",() => Status("Renderer closed."));
+            try { RequireStopped(); } catch (Exception ex) { Status(ex.Message,true); return; }
+            if (state.FreeRoam) {
+                Busy(true);
+                Status("Checking the optional free roam runtime…");
+                try {
+                    await Task.Run(() => Gameplay.Configure(state,play));
+                    RequireStopped();
+                } catch (Exception ex) {
+                    Busy(false);
+                    Status(ex.GetBaseException().Message + " Turn both Gameplay options off for a standard launch.",true);
+                    return;
+                }
+            }
+            Run(play,state.FreeRoam ? "Renderer running with free roam options." : "Renderer running.",
+                () => Status("Renderer closed."));
         }
-        void Run(ProcessStartInfo info, string status, Action done)
+        async void Run(ProcessStartInfo info, string status, Action done, bool full = false)
         {
-            var process = new Process { StartInfo=info, EnableRaisingEvents=true };
-            process.Exited += (s,e) => View.Dispatcher.BeginInvoke(new Action(() => {
-                int code = process.ExitCode;
-                process.Dispose();
-                Busy(false);
-                if (code != 0) { Status("Stopped with exit code " + code + ". Check the output and retry.",true); return; }
-                try { done(); } catch (Exception ex) { Status(ex.GetBaseException().Message,true); }
-            }));
             Busy(true);
             try {
-                if (!process.Start()) throw new IOException("Unable to start the selected program.");
-                Status(status);
-            } catch { process.Dispose(); Busy(false); throw; }
+                using (var process = new Process { StartInfo=info }) {
+                    bool ready = false;
+                    string error = null;
+                    if (full) {
+                        info.CreateNoWindow = info.RedirectStandardOutput = info.RedirectStandardError = true;
+                        process.ErrorDataReceived += (s,e) => {
+                            if (!String.IsNullOrWhiteSpace(e.Data)) error = e.Data.Substring(0, Math.Min(e.Data.Length, 180));
+                        };
+                    }
+                    if (!process.Start()) throw new IOException("Unable to start the selected program.");
+                    Status(status);
+                    if (full) {
+                        process.BeginErrorReadLine();
+                        // Drain the summary before recording success, even on a very fast cache hit.
+                        string line;
+                        while ((line = await process.StandardOutput.ReadLineAsync()) != null) {
+                            if (line.StartsWith("PROGRESS ")) Status("Full preload — " + line.Substring(9) + " shaders checked");
+                            else if (line.StartsWith("prepared ")) ready = Bootstrap.FullSummary(line);
+                        }
+                    }
+                    await Task.Run((Action)process.WaitForExit);
+                    if (process.ExitCode != 0)
+                        throw new IOException("Stopped with exit code " + process.ExitCode + ". " + (error ?? "Check the output and retry."));
+                    if (full && !ready)
+                        throw new IOException("No pipelines confirmed. Check the game folder and renderer, or turn off full preload and retry.");
+                }
+                Busy(false);
+                done();
+            } catch (Exception ex) {
+                Busy(false);
+                Status(ex.GetBaseException().Message,true);
+            }
         }
     }
 }

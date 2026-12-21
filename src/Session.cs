@@ -13,6 +13,13 @@ namespace Seaglass
         internal readonly string Root, Data, SavesPath, Cache, Settings, Preset;
         internal string Engine = "", Game = "";
         internal Profile Options = new Profile();
+        // Local startup preferences survive preset changes without altering shared profiles.
+        internal bool PreloadAll, StartupBannerOnly;
+        internal bool DemandHigh = true, DeferredClose = true, ReuseRtSizes = true, SkipEmpty = true, TightVram;
+        internal bool Traffic, Police;
+        internal bool FreeRoam { get { return Automatic && (Traffic || Police); } }
+        internal string GameplayFolder { get { return Path.Combine(InstallerRoot,"FreeRoam"); } }
+        string StartupFile { get { return Path.Combine(Root, "startup.ini"); } }
 
         internal Session(string root)
         {
@@ -26,6 +33,17 @@ namespace Seaglass
         }
         internal void Load(Gpu gpu)
         {
+            var startup = File.Exists(StartupFile) && new FileInfo(StartupFile).Length < 4096
+                ? File.ReadAllLines(StartupFile) : new string[0];
+            PreloadAll = startup.Contains("preload_all=on");
+            StartupBannerOnly = startup.Contains("startup_banner_only=on");
+            DemandHigh = !startup.Contains("demand_high=off");
+            DeferredClose = !startup.Contains("defer_close=off");
+            ReuseRtSizes = !startup.Contains("reuse_rt_sizes=off");
+            SkipEmpty = !startup.Contains("skip_empty=off");
+            TightVram = startup.Contains("tight_vram=on");
+            Traffic = startup.Contains("traffic=on");
+            Police = startup.Contains("police=on");
             Options = File.Exists(Preset) ? Profile.Read(Preset) : Profile.Suggested(gpu);
             string file = Path.Combine(Root, "paths.txt");
             if (!File.Exists(file) || new FileInfo(file).Length > 65536) return;
@@ -34,8 +52,10 @@ namespace Seaglass
                 Engine = rows[0];
                 Game = rows[1];
                 // Migrate only the previous managed target. Keep custom installations as selected.
-                string previous = Path.Combine(Root, "Fast077-v1", "renderer", "vodka.exe");
-                if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
+                foreach (var old in new[] { "Fast077-v1", "Fast081-v1" }) {
+                    var previous = Path.Combine(Root, old, "renderer", "vodka.exe");
+                    if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
+                }
             }
         }
         internal static void Write(string file, string contents)
@@ -52,6 +72,15 @@ namespace Seaglass
                 throw new InvalidDataException("A path contains a line break.");
             Write(Path.Combine(Root, "paths.txt"), Engine + "\n" + Game + "\n");
             Write(Preset, Options.Serialize());
+            Write(StartupFile, "preload_all=" + (PreloadAll ? "on" : "off") +
+                "\nstartup_banner_only=" + (StartupBannerOnly ? "on" : "off") +
+                "\ndemand_high=" + (DemandHigh ? "on" : "off") +
+                "\ndefer_close=" + (DeferredClose ? "on" : "off") +
+                "\nreuse_rt_sizes=" + (ReuseRtSizes ? "on" : "off") +
+                "\nskip_empty=" + (SkipEmpty ? "on" : "off") +
+                "\ntraffic=" + (Traffic ? "on" : "off") +
+                "\npolice=" + (Police ? "on" : "off") +
+                "\ntight_vram=" + (TightVram ? "on" : "off") + "\n");
         }
         internal void InstallSettings()
         {
@@ -81,7 +110,7 @@ namespace Seaglass
                 throw new FileNotFoundException("Cannot find the selected " + label + " executable.");
             return full;
         }
-        internal string InstallerRoot { get { return Path.Combine(Root, "Fast081-v1"); } }
+        internal string InstallerRoot { get { return Path.Combine(Root, "Fast083-v1"); } }
         internal string Managed { get { return Path.Combine(InstallerRoot,"renderer","vodka.exe"); } }
         internal bool Automatic { get { return Engine == "" || String.Equals(Engine,Managed,StringComparison.OrdinalIgnoreCase); } }
         internal string GameIn(string directory)
@@ -99,7 +128,11 @@ namespace Seaglass
         {
             var p = Options;
             p.Check();
+            if (p.BeerRR && !Automatic)
+                throw new InvalidOperationException("Select Use Fast to use Beer RR.");
             string engine = LocalExe(Engine, "renderer"), title = LocalExe(Game, "game");
+            if (engine.StartsWith(GameplayFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Choose Use Fast for the managed renderer and change free roam options on the Gameplay tab.");
             if (String.Equals(engine, title, StringComparison.OrdinalIgnoreCase) ||
                 String.Equals(engine, System.Reflection.Assembly.GetExecutingAssembly().Location, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Select a separate compatible renderer executable.");
@@ -115,13 +148,14 @@ namespace Seaglass
             if (gen && p["frame_generator"] == "dlss") Required(bin, @"streamline\nvngx_dlssg.dll", @"streamline\sl.dlss_g.dll");
             if (p["neural_rendering"] == "on") Required(bin, @"dlss\nvngx_dlssnr.dll");
             if (p["frame_warp"] == "on") Required(bin, @"dlss\nvngx_latewarp.dll");
-            if (p["ray_reconstruction"] == "on") Required(bin, @"dlss\nvngx_dlssd.dll");
+            if (p["ray_reconstruction"] != "off") Required(bin, @"dlss\nvngx_dlssd.dll");
 
             // Windows paths cannot contain a quote. Do not pass a final backslash before a quote.
             string folder = game.EndsWith("\\") ? game + "." : game;
             var start = new ProcessStartInfo {
                 FileName = engine, WorkingDirectory = bin, UseShellExecute = false,
-                Arguments = prepare ? "prepare-shaders \"" + folder + "\" --prepare-mode balanced"
+                Arguments = prepare ? "prepare-shaders \"" + folder + "\" --prepare-mode " +
+                        (PreloadAll ? "full" : "balanced") + " --console " + p["console"]
                     : "run \"" + title + "\" --execute --console " + p["console"] + " -- -skipToIIS"
             };
             var env = start.EnvironmentVariables;
@@ -138,14 +172,40 @@ namespace Seaglass
             env["LARP_MNK_BINDINGS"] = Path.Combine(Data, "bindings.ini");
             env["LARP_RESOLUTION"] = p["resolution"];
             env["LARP_RT"] = "hardware";
+            // Shader preparation and play must see the same material shader.
+            if (Automatic) env["LARP_RR_RAW"] = p.BeerRR ? "1" : "0";
+            if (p.BeerRR) {
+                // Both are launch-only while Beer RR is active. A live switch
+                // would send raw reflection data to the regular upscaler.
+                env["LARP_UPSCALER"] = "dlss";
+                env["LARP_RR"] = "1";
+            }
             env["LARP_SUBRENDER_WORKERS"] = p["workers"];
             env["LARP_DEFER_LISTS"] = p["policy"] == "adaptive" ? "stride" : "1";
             env["SEAGLASS_SCHEDULER"] = "1";
             env["SEAGLASS_PACING"] = p["pacing"] == "on" ? "1" : "0";
             env["SEAGLASS_BIND_PLAN"] = p["bindings"] == "on" ? "1" : "0";
             if (p["weather_fix"] == "on") env["LARP_WEATHER_FIX"] = "1";
-            env["LARP_LAZY_PIPELINES"] = "1";
-            env["LARP_LAZY_DRAWN_REPLAY"] = "1";
+            if (!prepare) {
+                if (DemandHigh) {
+                    env["LARP_THIN_PRIORITY"] = "demand-high";
+                    env["LARP_TITLE_PRIORITY_MAX"] = "1";
+                }
+                if (DeferredClose) env["LARP_DEFER_CLOSE"] = "1";
+                if (ReuseRtSizes) env["LARP_RT_PREBUILD_MEMO"] = "1";
+                if (SkipEmpty && !gen) env["SEAGLASS_SKIP_EMPTY_DRAWS"] = "1";
+                if (TightVram) env["SEAGLASS_TIGHT_VRAM"] = "1";
+            }
+            if (PreloadAll) {
+                // Replay the complete recorded list. Keep the renderer's RAM and commit limits.
+                env["LARP_LAZY_PIPELINES"] = "0";
+                env["LARP_PRELOAD_NO_DEPTH"] = "all";
+                env["LARP_KEEP_GRAPHICS_PIPELINES"] = "all";
+            } else {
+                env["LARP_LAZY_PIPELINES"] = "1";
+                env["LARP_LAZY_DRAWN_REPLAY"] = "1";
+            }
+            if (StartupBannerOnly) env["LARP_PIPELINE_BANNER"] = "startup";
             env["LARP_SHARPEN_RCAS_TILE"] = "1";
             env["VODKA_SCOPED_BARRIERS"] = "1";
             env["LARP_NO_MODS"] = "1";

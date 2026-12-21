@@ -38,10 +38,17 @@ namespace Seaglass
             var state = new Session(root);
             state.Load(small);
             Expect(state.Options["console"] == "series-s", "small first run");
+            Expect(!state.PreloadAll && !state.StartupBannerOnly, "old profiles default to selective preload and full progress");
+            state.PreloadAll = true;
+            state.StartupBannerOnly = true;
             state.Options["console"] = "series-x";
             state.Save();
+            state = new Session(root);
             state.Load(small);
             Expect(state.Options["console"] == "series-x", "manual override survives restart");
+            Expect(state.PreloadAll && state.StartupBannerOnly, "startup options survive restart");
+            Expect(!File.ReadAllText(state.Preset).Contains("preload_all") && !state.Options.Picture("").Contains("startup_banner"),
+                "startup choices stay local");
             var native = Profile.Fast(false);
             Expect(native["upscaler_mode"] == "native" && native["frame_rate"] == "120" && native["frame_generation"] == "off","fast");
             var doubled = Profile.Fast(true);
@@ -78,19 +85,91 @@ namespace Seaglass
             Fixture(bin, "renderer.exe", "SDL3.dll", @"D3D12\D3D12Core.dll", @"dlss\nvngx_dlss.dll", @"streamline\sl.interposer.dll");
             Fixture(game,"game.exe","appdata0.rpf","data.rpf","common.rpf","levels.rpf");
             Directory.CreateDirectory(Path.Combine(bin,"shader-replace"));
+            var rr = new Session(Path.Combine(root,"Reflections")) { Game = a.Game };
+            rr.Engine = rr.Managed;
+            string rrBin = Path.GetDirectoryName(rr.Managed);
+            Directory.CreateDirectory(Path.Combine(rrBin, "shader-replace"));
+            Fixture(rrBin, "vodka.exe", "SDL3.dll", @"D3D12\D3D12Core.dll", @"dlss\nvngx_dlss.dll", @"streamline\sl.interposer.dll");
+            var rtx = new Gpu("GeForce RTX 5080",16,false);
+            var p = rr.Options;
+            Expect(!p.BeerRR && !p.Picture("").Contains("rr_raw") && rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "0", "normal renderer stays stock");
+            p["ray_reconstruction"] = "beer rr";
+            p.CheckReflections(true,rtx);
+            Reject(()=>p.CheckReflections(true, new Gpu("Radeon RX 7600 XT",16,false)), "RTX only");
+            Reject(()=>p.CheckReflections(false,rtx), "Beer RR needs managed renderer");
+            Reject(()=>rr.Plan(false), "missing RR DLL");
+            Fixture(rrBin,@"dlss\nvngx_dlssd.dll");
+            var picture = p.Picture("[picture]\nrr_raw = off\n[controls]\nmode = auto\n");
+            Expect(picture.Contains("ray_reconstruction = on") && picture.Contains("rr_raw = on") &&
+                !picture.Contains("rr_raw = off") && picture.Contains("mode = auto"), "picture maps raw correctly");
+            Expect(Profile.Parse(p.Serialize()).BeerRR,"Beer RR profile roundtrip");
+            Expect(rr.Plan(true).EnvironmentVariables["LARP_RR_RAW"] == "1" &&
+                rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "1", "same shader selection in preparation and play");
+            var beer = rr.Plan(false).EnvironmentVariables;
+            Expect(beer["LARP_UPSCALER"] == "dlss" && beer["LARP_RR"] == "1", "lock the RR pair together during gameplay");
+            Expect(a.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == null, "leave a custom renderer untouched");
+            Expect(p["upscaler_mode"] == "native" && p["frame_generation"] == "off", "Beer leaves render mode and FG alone");
+            p["upscaler"] = "fsr";
+            Reject(()=>p.Check(),"raw requires DLSS");
+            p["upscaler"] = "dlss";
+            rr.Engine = a.Engine;
+            Reject(()=>rr.Plan(false), "no raw switch on custom renderer");
+            rr.Engine = rr.Managed;
+            p["ray_reconstruction"] = "on";
+            Expect(!p.BeerRR && !p.Picture(picture).Contains("rr_raw") && p.Picture(picture).Contains("ray_reconstruction = on") &&
+                rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "0" && rr.Plan(false).EnvironmentVariables["LARP_RR"] == null,"standard RR restores material shader");
+            p["ray_reconstruction"] = "off";
+            Expect(p.Picture(picture).Contains("ray_reconstruction = off") && !p.Picture(picture).Contains("rr_raw"), "disable all RR");
             foreach (var console in new[]{"series-x","series-s"}) {
                 a.Options["console"] = console;
                 var launch = a.Plan(false);
                 var env = launch.EnvironmentVariables;
                 Expect(!launch.UseShellExecute && launch.FileName == a.Engine && launch.WorkingDirectory == bin,"renderer path");
                 Expect(launch.Arguments.Contains("\""+a.Game+"\" --execute --console "+console+" "),"console "+console);
-                Expect(a.Plan(true).Arguments == "prepare-shaders \""+game+"\" --prepare-mode balanced","shader command");
+                string prepare = "prepare-shaders \""+game+"\" --prepare-mode ";
+                Expect(a.Plan(true).Arguments == prepare+"balanced --console "+console,"balanced command");
+                Expect(env["LARP_LAZY_PIPELINES"]=="1" && env["LARP_LAZY_DRAWN_REPLAY"]=="1" &&
+                    env["LARP_PRELOAD_NO_DEPTH"]==null && env["LARP_KEEP_GRAPHICS_PIPELINES"]==null &&
+                    env["LARP_PIPELINE_BANNER"]==null,"preserve default startup");
+                var gpu = new Gpu("Adapter",16,false);
+                Expect(!Bootstrap.NeedsPreparation(a,gpu,false,false),"external default skips automatic preparation");
+                a.PreloadAll = true;
+                Expect(Bootstrap.NeedsPreparation(a,gpu,false,false),"full prepares a compatible external renderer");
+                Expect(a.Plan(true).Arguments == prepare+"full --console "+console,"full command");
+                var full = a.Plan(false);
+                var flags = full.EnvironmentVariables;
+                Expect(flags["LARP_LAZY_PIPELINES"]=="0" && flags["LARP_LAZY_DRAWN_REPLAY"]==null &&
+                    flags["LARP_PRELOAD_NO_DEPTH"]=="all" && flags["LARP_KEEP_GRAPHICS_PIPELINES"]=="all",
+                    "replay and retain known pipelines within memory limits");
+                Expect(full.Arguments == launch.Arguments && flags["LARP_CACHE_DIR"] == a.Cache &&
+                    flags["LARP_PIPELINE_BANNER"] == null, "full keeps game arguments, cache and progress");
+                a.StartupBannerOnly = true;
+                Expect(a.Plan(false).EnvironmentVariables["LARP_PIPELINE_BANNER"]=="startup","progress only on startup");
+                a.PreloadAll = false;
+                var quiet = a.Plan(false).EnvironmentVariables;
+                Expect(quiet["LARP_PIPELINE_BANNER"]=="startup" && quiet["LARP_LAZY_PIPELINES"]=="1","banner independent");
+                a.StartupBannerOnly = false;
                 Expect(env["LARP_DATA_DIR"] == a.Data && env["LARP_CACHE_DIR"] == a.Cache && env["LARP_NO_MODS"] == "1","private state");
                 Expect(env["LARP_DEFER_LISTS"] == "1" && env["SEAGLASS_BIND_PLAN"] == "1","fixed policy");
             }
+            a.DemandHigh = a.DeferredClose = a.ReuseRtSizes = a.SkipEmpty = a.TightVram = false;
+            var off = a.Plan(false).EnvironmentVariables;
+            var flagsToTest = new[] { "LARP_THIN_PRIORITY", "LARP_TITLE_PRIORITY_MAX", "LARP_DEFER_CLOSE", "LARP_RT_PREBUILD_MEMO", "SEAGLASS_SKIP_EMPTY_DRAWS", "SEAGLASS_TIGHT_VRAM" };
+            foreach (var key in flagsToTest) Expect(off[key] == null, "explicitly off " + key);
+            a.DemandHigh = a.DeferredClose = a.ReuseRtSizes = a.SkipEmpty = a.TightVram = true;
+            var trial = a.Plan(false).EnvironmentVariables;
+            Expect(trial["LARP_THIN_PRIORITY"] == "demand-high", "trial LARP_THIN_PRIORITY");
+            Expect(trial["LARP_TITLE_PRIORITY_MAX"] == "1", "trial LARP_TITLE_PRIORITY_MAX");
+            Expect(trial["LARP_DEFER_CLOSE"] == "1", "trial LARP_DEFER_CLOSE");
+            Expect(trial["LARP_RT_PREBUILD_MEMO"] == "1", "trial LARP_RT_PREBUILD_MEMO");
+            Expect(trial["SEAGLASS_SKIP_EMPTY_DRAWS"] == "1", "trial SEAGLASS_SKIP_EMPTY_DRAWS");
+            Expect(trial["SEAGLASS_TIGHT_VRAM"] == "1", "trial SEAGLASS_TIGHT_VRAM");
+            var scan = a.Plan(true).EnvironmentVariables;
+            foreach (var key in flagsToTest) Expect(scan[key] == null, "prepare ignores " + key);
             a.Options = Profile.Fast(true);
             Reject(()=>a.Plan(false),"missing DLSS-G");
             Fixture(bin,@"streamline\nvngx_dlssg.dll",@"streamline\sl.dlss_g.dll");
+            Expect(a.Plan(false).EnvironmentVariables["SEAGLASS_SKIP_EMPTY_DRAWS"] == null, "FG bypasses empty draws trial");
             a.Options["policy"] = "adaptive";
             Expect(a.Plan(false).EnvironmentVariables["LARP_DEFER_LISTS"] == "stride","adaptive policy");
             Expect(!Directory.Exists(a.Root),"plan is read only");
@@ -102,6 +181,87 @@ namespace Seaglass
             Expect(!File.ReadAllText(a.Preset).Contains(root),"shareable profile has no paths");
             a.Game = a.Engine;
             Reject(()=>a.Plan(false),"recursive launch");
+        }
+        static void CheckGameplay(string root)
+        {
+            string home = Path.Combine(root,"Gameplay checks");
+            var gpu = new Gpu("Adapter",16,false);
+            var state = new Session(home);
+            state.Load(gpu);
+            Expect(!state.Traffic && !state.Police && !state.FreeRoam,"gameplay starts off");
+            Expect(state.DemandHigh && state.DeferredClose && state.ReuseRtSizes && state.SkipEmpty && !state.TightVram,
+                "optimized scheduling and memory defaults");
+            var game = Path.Combine(root,"Free roam game");
+            Fixture(game,"game_scarlett_master.exe","appdata0.rpf","data.rpf","common.rpf","levels.rpf");
+            state.Game = state.GameIn(game);
+            var engine = Path.GetDirectoryName(state.Managed);
+            state.Engine = state.Managed;
+            Fixture(engine,"vodka.exe");
+            Fixture(engine,Bootstrap.Runtimes);
+            Directory.CreateDirectory(Path.Combine(engine,"shader-replace"));
+            Session.Write(Path.Combine(engine,"build.txt"),Bootstrap.Version+"\n9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08\n");
+            Fixture(state.SavesPath,"progress");
+            Func<byte[]> unexpected = () => { throw new Exception("Unexpected network request"); };
+            int downloads = 0;
+            string archive = Environment.GetEnvironmentVariable("SEAGLASS_TEST_VISE_ZIP");
+            foreach (var choice in new[] { 0,1,2,3,0 }) {
+                state.Traffic = (choice & 1) != 0;
+                state.Police = (choice & 2) != 0;
+                state.Save();
+                state = new Session(home);
+                state.Load(gpu);
+                Expect(state.Traffic == ((choice & 1) != 0) && state.Police == ((choice & 2) != 0), "round trip gameplay " + choice);
+                Expect(!File.ReadAllText(state.Preset).Contains("traffic=") && !File.ReadAllText(state.Preset).Contains("police="), "local switches");
+                var play = state.Plan(false);
+                var prepare = state.Plan(true);
+                Expect(prepare.FileName == state.Managed && prepare.EnvironmentVariables["LARP_NO_MODS"] == "1","always prepare without mods");
+                var script = Gameplay.Script(state.Traffic,state.Police);
+                if (choice == 0) {
+                    Gameplay.Configure(state,play,unexpected);
+                    Expect(play.FileName == state.Managed && script == "" && play.WorkingDirectory == engine,"clean launch including after mods");
+                    Expect(!File.Exists(Path.Combine(engine,"xinput1_4.dll")), "base renderer remains unmodified");
+                    continue;
+                }
+                Expect(script.Contains("local TRAFFIC_ENABLED = " + (state.Traffic ? "true" : "false")) &&
+                    script.Contains("local POLICE_ENABLED = " + (state.Police ? "true" : "false")),"script switches " + choice);
+                Reject(()=>Gameplay.Configure(state,prepare,unexpected),"preparation cannot load the gameplay runtime");
+                state.Engine = Path.Combine(root,"external","vodka.exe");
+                Expect(!state.FreeRoam,"mod selection does not apply to third-party renderers");
+                Gameplay.Configure(state,play,unexpected);
+                Expect(play.FileName == state.Managed,"no side effects on external selection");
+                state.Engine = state.Managed;
+                if (choice == 1) {
+                    Reject(()=>Gameplay.Configure(state,play,()=>new byte[8]),"short runtime download");
+                    Reject(()=>Gameplay.Configure(state,play,()=>new byte[6509257]),"wrong runtime checksum");
+                    Expect(play.FileName == state.Managed && !File.Exists(Path.Combine(state.GameplayFolder,"xinput1_4.dll")),"invalid archive never staged");
+                }
+                if (!String.IsNullOrEmpty(archive)) {
+                    Gameplay.Configure(state,play,()=>{downloads++; return File.ReadAllBytes(archive);});
+                    Expect(play.FileName == Path.Combine(state.GameplayFolder,"vodka.exe") &&
+                        play.WorkingDirectory == state.GameplayFolder,"separate free roam executable");
+                    Expect(play.EnvironmentVariables["LARP_CACHE_DIR"] == state.Cache &&
+                        play.EnvironmentVariables["LARP_DATA_DIR"] == state.Data &&
+                        play.EnvironmentVariables["LARP_SHADER_REPLACE"] == Path.Combine(engine,"shader-replace"), "same graphics and profile");
+                    string scripts = Path.Combine(state.GameplayFolder,"scripts");
+                    Expect(File.ReadAllText(Path.Combine(scripts,"FreeRoam.luau")) == script && Directory.GetFiles(scripts).Length == 1,
+                        "exactly one script with current settings");
+                    Expect(Directory.GetFiles(Path.Combine(state.GameplayFolder,"plugins")).Length == 1 &&
+                        File.Exists(Path.Combine(state.GameplayFolder,@"plugins\vise-luau.asi")), "only the script plugin");
+                    Expect(!File.Exists(Path.Combine(game,"vise.ini")) && File.ReadAllText(Path.Combine(state.SavesPath,"progress")) == "test",
+                        "no edits to game or saves");
+                }
+            }
+            if (!String.IsNullOrEmpty(archive)) {
+                Expect(downloads == 1,"reuse verified runtime across selections");
+                state.Traffic = true;
+                Fixture(state.GameplayFolder,@"plugins\other.asi");
+                Reject(()=>Gameplay.Configure(state,state.Plan(false),unexpected),"foreign plugin blocked");
+            }
+            state.DemandHigh = state.DeferredClose = state.ReuseRtSizes = state.SkipEmpty = false;
+            state.Save();
+            state = new Session(home);
+            state.Load(gpu);
+            Expect(!state.DemandHigh && !state.DeferredClose && !state.ReuseRtSizes && !state.SkipEmpty, "explicit disabled options survive restart");
         }
         static void CheckBootstrap(string root)
         {
@@ -120,7 +280,11 @@ namespace Seaglass
             state.Save();
             state.Load(gpu);
             Expect(state.Automatic && state.Game == expectedGame && state.Managed == Path.Combine(home,
-                "Fast081-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
+                "Fast083-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
+            state.Engine = Path.Combine(home, "Fast081-v1", "renderer", "vodka.exe");
+            state.Save();
+            state.Load(gpu);
+            Expect(state.Automatic && state.Game == expectedGame, "prior managed installation stays separate");
             string custom = Path.Combine(root, "external", "Fast077-v1", "renderer", "vodka.exe");
             state.Engine = custom;
             state.Save();
@@ -159,6 +323,32 @@ namespace Seaglass
             Fixture(state.Cache,shader);
             Expect(!Bootstrap.Prepared(state,new Gpu("Adapter",16,false,12)),"driver change");
             Expect(Bootstrap.Prepared(state,gpu),"preparation reused");
+            state.Options["ray_reconstruction"] = "beer rr";
+            Expect(!Bootstrap.Prepared(state,gpu), "raw material has a separate warm marker");
+            Bootstrap.RecordPreparation(state,gpu);
+            Expect(Bootstrap.Prepared(state,gpu), "raw preparation remembered");
+            state.Options["ray_reconstruction"] = "off";
+            Expect(Bootstrap.Prepared(state,gpu), "normal preparation untouched");
+            Expect(File.Exists(Path.Combine(state.Cache,"prepared.version")), "legacy Series X marker retained");
+            state.PreloadAll = true;
+            Expect(Bootstrap.NeedsPreparation(state,gpu,false,false),"balanced cache still needs first full pass");
+            Expect(Bootstrap.FullSummary("prepared     175/178 shaders (175 cached, 0 newly translated, 155 pipelines, 3 skipped)"),"cached pass with skips");
+            Expect(!Bootstrap.FullSummary("prepared     0/0 shaders (no shader containers found)") &&
+                !Bootstrap.FullSummary("prepared     1/1 shaders (1 cached, 0 newly translated, 0 pipelines, 0 skipped)"),"empty full preparation rejected");
+            Bootstrap.RecordPreparation(state,gpu);
+            Expect(!Bootstrap.NeedsPreparation(state,gpu,false,false) && Bootstrap.NeedsPreparation(state,gpu,true,false) &&
+                Bootstrap.NeedsPreparation(state,gpu,false,true),"reuse full unless requested or reinstalling");
+            state.StartupBannerOnly = true;
+            Expect(Bootstrap.Prepared(state,gpu),"progress preference leaves cache intact");
+            Expect(!Bootstrap.Prepared(state,new Gpu("Adapter",16,false,12)),"driver change invalidates full");
+            state.Options["console"] = "series-s";
+            Expect(!Bootstrap.Prepared(state,gpu),"full is console specific");
+            Bootstrap.RecordPreparation(state,gpu);
+            state.PreloadAll = false;
+            Expect(Bootstrap.Prepared(state,gpu),"full also satisfies balanced");
+            state.Options["console"] = "series-x";
+            state.PreloadAll = true;
+            Expect(Bootstrap.Prepared(state,gpu),"previous console still cached");
             Expect(!Bootstrap.Prepared(state,new Gpu("Other",8,false)),"GPU change");
             Session.Write(state.Engine,"different");
             Expect(!Bootstrap.Installed(state),"changed binary rejected");
@@ -182,8 +372,16 @@ namespace Seaglass
         }
         static void CheckUi(string root)
         {
-            var ui = new App(new Session(Path.Combine(root,"ui")),new Gpu("Example RTX adapter",16,false));
-            foreach (string name in new[]{"Play","Graphics","Saves"}) {
+            var session = new Session(Path.Combine(root,"ui"));
+            var ui = new App(session,new Gpu("Example RTX adapter",16,false));
+            foreach (var name in new[]{"PreloadAll","StartupBannerOnly", "Traffic", "Police", "DemandHigh", "DeferredClose", "ReuseRtSizes", "SkipEmpty", "TightVram"}) {
+                var option = ui.Find<CheckBox>(name);
+                bool optimized = new[] { "DemandHigh", "DeferredClose", "ReuseRtSizes", "SkipEmpty" }.Contains(name);
+                Expect(option.IsChecked == optimized, "default " + name);
+                option.IsChecked = true;
+                option.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            }
+            foreach (string name in new[]{"Play","Graphics","Gameplay","Saves"}) {
                 ui.Page(name);
                 ui.View.Measure(new Size(920,660));
                 ui.View.Arrange(new Rect(0,0,920,660));
@@ -191,6 +389,13 @@ namespace Seaglass
                 Expect(ui.Find<StackPanel>(name + "Page").Visibility == Visibility.Visible, name+" page");
             }
             ui.Apply(Profile.Fast(true));
+            Expect(session.PreloadAll && session.StartupBannerOnly,"changing presets preserves both startup choices");
+            session.Save();
+            var restored = new Session(session.Root);
+            restored.Load(new Gpu("Adapter",16,false));
+            Expect(restored.Traffic && restored.Police && ui.Find<TextBlock>("GameplaySummary").Text.Contains("Traffic and police"), "gameplay UI selection survives preset and restart");
+            Expect(restored.DemandHigh && restored.DeferredClose && restored.ReuseRtSizes && restored.SkipEmpty && restored.TightVram, "experiments stored on this PC");
+            Expect(!File.ReadAllText(session.Preset).Contains("tight_vram"), "no experiments in shared profiles");
             ui.Find<ComboBox>("ConsoleChoice").SelectedIndex = 1;
             var summary = ui.Find<TextBlock>("Summary").Text;
             Expect(summary.Contains("Series S") && summary.Contains("144 FPS"),"manual selector retains other settings");
@@ -206,6 +411,7 @@ namespace Seaglass
                 CheckProfiles(root);
                 CheckPlans(root);
                 CheckBootstrap(root);
+                CheckGameplay(root);
                 CheckSaves(root);
                 CheckUi(root);
                 Console.WriteLine("{0} checks passed. No renderer or game launched.", checks);

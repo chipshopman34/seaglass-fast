@@ -9,14 +9,15 @@ if (!(Test-Path -LiteralPath $csc -PathType Leaf)) { throw 'Use 64-bit Windows w
 $out = Join-Path $PSScriptRoot 'out'
 [void][IO.Directory]::CreateDirectory($out)
 $shared = @('/nologo','/noconfig','/platform:x64','/optimize+','/warnaserror+','/langversion:5','/codepage:65001')
-foreach ($assembly in 'System','System.Core','System.Xml','System.Xaml','System.Drawing','System.Windows.Forms','WPF\WindowsBase','WPF\PresentationCore','WPF\PresentationFramework') {
+foreach ($assembly in 'System','System.Core','System.IO.Compression','System.Xml','System.Xaml','System.Drawing','System.Windows.Forms','WPF\WindowsBase','WPF\PresentationCore','WPF\PresentationFramework') {
     $shared += '/reference:' + (Join-Path $framework ($assembly + '.dll'))
 }
 $shared += '/resource:' + (Join-Path $PSScriptRoot 'src\Main.xaml') + ',Seaglass.Main.xaml'
 foreach ($part in 'Setup.ps1','Source.ps1','Toolchain.ps1','Assemble.ps1','ApplyDelta.ps1','Shadows.ps1','seaglass.patch') {
     $shared += '/resource:' + (Join-Path $PSScriptRoot "engine\$part") + ',Seaglass.Engine.' + $part
 }
-foreach ($name in 'App','Bootstrap','Profile','Gpu','Session','Saves') {
+$shared += '/resource:' + (Join-Path $PSScriptRoot 'src\FreeRoam.luau') + ',Seaglass.FreeRoam.luau'
+foreach ($name in 'App','Bootstrap','Gameplay','Profile','Gpu','Session','Saves') {
     $shared += Join-Path $PSScriptRoot ("src\$name.cs")
 }
 $target = Join-Path $out 'Seaglass.exe'

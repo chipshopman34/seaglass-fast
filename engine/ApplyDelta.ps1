@@ -8,7 +8,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$expectedPatch = 'f6eb83b1fed6467b519bed0f0a270a1564623b893cb0599b931e8557ec6bbd78'
+$expectedPatch = '683eea451d7e91020b0daba8ff7265a70418259233ade453a3fc55fd6893775a'
 $expectedManifest = 'd248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $lf = [char]10
@@ -37,8 +37,8 @@ function Assert-DeltaEntry([string]$Path, [bool]$Directory) {
 
 function Get-DeltaTarget([string]$Relative, [bool]$NewFile) {
     # No quoted names, aliases, dot components, drive letters or alternate streams.
-    if ($Relative -cne 'shaders/replace/b1eb5db361c10621.compute.hlsl' -and
-        ($Relative -cnotmatch '\A(?:apps/larp|crates/larp-(?:core|game|gpu|hle|overlay|shader|ultrawide))/(?:[a-z][a-z0-9_]*/)*(?:[a-z][a-z0-9_]*\.rs|Cargo\.toml)\z' -or
+    if ($Relative -cne 'Cargo.lock' -and $Relative -cne 'shaders/replace/b1eb5db361c10621.compute.hlsl' -and
+        ($Relative -cnotmatch '\A(?:apps/larp|crates/larp-(?:core|game|gpu|hle|loader|overlay|shader|ultrawide))/(?:[a-z][a-z0-9_]*/)*(?:[a-z][a-z0-9_]*\.rs|Cargo\.toml)\z' -or
         $Relative -match '(?:^|/)(?:con|nul|prn|aux|com[0-9]|lpt[0-9])(?:/|\.|$)')) {
         throw "Unexpected source path in patch: $Relative"
     }
@@ -81,7 +81,7 @@ if ([IO.Directory]::GetFileSystemEntries($root, '.git').Length -or
     (Get-DeltaDigest ([IO.File]::ReadAllBytes($manifest))) -cne $expectedManifest) {
     throw 'Expected a fresh upstream source archive in a dedicated build folder.'
 }
-if ([IO.FileInfo]::new($patchPath).Length -gt 1MB) { throw 'Unexpected patch size.' }
+if ([IO.FileInfo]::new($patchPath).Length -gt 2MB) { throw 'Unexpected patch size.' }
 $bytes = [IO.File]::ReadAllBytes($patchPath)
 if ((Get-DeltaDigest $bytes) -cne $expectedPatch) {
     throw 'The Seaglass patch failed verification. Restore the original file with unchanged line endings.'
@@ -157,9 +157,9 @@ while ($i -lt $end) {
     if ((Get-DeltaDigest $updated -GitBlob) -cne $resultId) { throw "Result mismatch for $relative" }
     $plan.Add($relative, @{ Target = $target; New = $new; Bytes = $updated })
 }
-if ($plan.Count -ne 54) { throw 'Incomplete source patch.' }
+if ($plan.Count -ne 98) { throw 'Incomplete source patch.' }
 
-# Do not touch the extracted tree until all 54 preimages and results check out.
+# Do not touch the extracted tree until all 98 preimages and results check out.
 # Publish via same-directory moves to avoid following or truncating existing links.
 foreach ($entry in $plan.Values) {
     $temp = [IO.Path]::Combine([IO.Path]::GetDirectoryName($entry.Target), [IO.Path]::GetRandomFileName())
@@ -172,4 +172,4 @@ foreach ($entry in $plan.Values) {
         if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
     }
 }
-Write-Verbose 'Verified and applied all 54 Seaglass source changes.'
+Write-Verbose 'Verified and applied all 98 Seaglass source changes.'

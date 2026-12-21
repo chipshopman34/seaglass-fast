@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [CmdletBinding()]
 param(
-    [string]$Root = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SeaglassLauncher\Fast081-v1'),
+    [string]$Root = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SeaglassLauncher\Fast083-v1'),
     [switch]$OfferInstall,
     [switch]$OfflineBuild
 )
@@ -11,7 +11,7 @@ $Root = [IO.Path]::GetFullPath($Root)
 if ($Root -notmatch '^[A-Za-z]:\\' -or $Root.Length -gt 113) { throw 'Use a short local build folder.' }
 $target = Join-Path $Root 'renderer'
 $pending = Join-Path $Root 'prepared'
-$version = 'seaglass-fast-081-community-1'
+$version = 'seaglass-fast-083-v1'
 function Test-ManagedRenderer([string]$folder) {
     $id = Join-Path $folder 'build.txt'
     $binary = Join-Path $folder 'vodka.exe'
@@ -39,7 +39,7 @@ function New-LocalRenderer([string]$scratch) {
     $env:VODKA_BUILD_ID = $version
     $env:CARGO_ENCODED_RUSTFLAGS = @('-C','target-cpu=x86-64-v3',"--remap-path-prefix=$src=seaglass","--remap-path-prefix=$env:USERPROFILE=home","--remap-path-prefix=$($env:USERPROFILE.Replace('\','/'))=home") -join [char]31
     $env:RAYON_NUM_THREADS = '3'
-    $arguments = @('+1.98.1-x86_64-pc-windows-msvc','build','--release','--locked','--jobs','3','-p','larp','--bin','vodka')
+    $arguments = @('+1.98.1-x86_64-pc-windows-msvc','build','--release','--locked','--jobs','3','--message-format=short','-p','larp','--bin','vodka')
     if ($OfflineBuild) { $arguments += '--offline' }
     Write-Host '[3/5] Compiling the custom renderer. This can take several minutes.'
     Push-Location -LiteralPath $src

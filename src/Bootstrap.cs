@@ -6,12 +6,13 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace Seaglass
 {
     internal static class Bootstrap
     {
-        internal const string Version = "seaglass-fast-081-community-1";
+        internal const string Version = "seaglass-fast-083-v1";
         internal static readonly string[] Parts = {
             "Setup.ps1", "Source.ps1", "Toolchain.ps1", "Assemble.ps1", "ApplyDelta.ps1", "Shadows.ps1", "seaglass.patch"
         };
@@ -43,13 +44,33 @@ namespace Seaglass
                 File.GetLastWriteTimeUtc(state.Game).Ticks + "\n" + state.Engine + "\n" + File.GetLastWriteTimeUtc(state.Engine).Ticks;
             using (var text = new MemoryStream(Encoding.UTF8.GetBytes(input))) return Hash(text);
         }
+        // The original prepared.version always used the renderer's Series X default.
+        // Full preparation covers balanced work too, but never the other way around.
+        static string Marker(Session state, bool full)
+        {
+            string console = state.Options["console"] == "series-s" ? ".series-s" : "";
+            // Retain the normal warm marker. Only the raw material variant differs.
+            string raw = state.Options.BeerRR ? ".beer-rr" : "";
+            return Path.Combine(state.Cache, "prepared" + console + raw + (full ? ".full" : "") + ".version");
+        }
         internal static void RecordPreparation(Session state, Gpu gpu)
         {
-            Session.Write(Path.Combine(state.Cache,"prepared.version"),Stamp(state,gpu));
+            string stamp = Stamp(state, gpu);
+            Session.Write(Marker(state, false), stamp);
+            if (state.PreloadAll) Session.Write(Marker(state, true), stamp);
+        }
+        internal static bool FullSummary(string line)
+        {
+            // The renderer also returns success when it scanned an empty directory.
+            return Regex.IsMatch(line, @"^prepared\s+[1-9]\d*/[1-9]\d* shaders \(\d+ cached, \d+ newly translated, [1-9]\d* pipelines, \d+ skipped\)\s*$");
+        }
+        internal static bool NeedsPreparation(Session state, Gpu gpu, bool manual, bool installing)
+        {
+            return manual || installing || ((state.Automatic || state.PreloadAll) && !Prepared(state, gpu));
         }
         internal static bool Prepared(Session state, Gpu gpu)
         {
-            var mark = Path.Combine(state.Cache,"prepared.version");
+            var mark = Marker(state, state.PreloadAll);
             var shaders = Path.Combine(state.Cache, "shaders");
             if (!File.Exists(mark) || File.ReadAllText(mark) != Stamp(state,gpu) || !Directory.Exists(shaders))
                 return false;

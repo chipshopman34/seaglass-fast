@@ -38,11 +38,14 @@ try {
     }
 } finally { $zip.Dispose() }
 if (!(Test-Path -LiteralPath "$src\launcher\src\vram-model.json" -PathType Leaf)) { throw 'The pinned source lacks the renderer VRAM model.' }
+# The pinned tree predates the new reflection modules. ApplyDelta checks
+# each parent directory and rejects reparse points before writing its files.
+[void][IO.Directory]::CreateDirectory((Join-Path $src 'crates/larp-gpu/src/rrraw/guides'))
 Write-Host 'Applying the Seaglass Fast renderer changes...'
 & "$PSScriptRoot\ApplyDelta.ps1" -SourceRoot $src -Patch "$PSScriptRoot\seaglass.patch"
 if ((Get-FileHash -LiteralPath "$src\scripts\get-runtimes.ps1").Hash -ne 'BA11AD8E0DF025809F53A8430F3A46BA0D16D83BB72892432857B888B22389D2') {
     throw 'Runtime installer checksum mismatch.'
 }
-if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne '06B1D0EB1588EB2CA9D6CB7F8D8C7DCFEEE282BA62EFA272FB1A377A9478936B') {
+if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne '69A130A60A96AB058C21CE73B573914042DEABD28DC39F34267954CC74E5BD34') {
     throw 'Cargo package lock mismatch.'
 }

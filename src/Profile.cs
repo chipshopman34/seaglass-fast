@@ -32,10 +32,10 @@ namespace Seaglass
             new Field("upscaler_mode", "Render mode", "native|quality|balanced|performance|ultra performance"),
             new Field("upscaler_sharpener", "Sharpening filter", "rcas|cas"),
             new Field("upscaler_sharpening", "Sharpening", "0.4|off|0.1|0.2|0.3|0.5|0.6|0.7|0.8|0.9|1"),
+            new Field("ray_reconstruction", "Ray reconstruction", "off|on|beer rr"),
             new Field("frame_generation", "Frame generation", "off|2x|3x|4x"),
             new Field("frame_generator", "Frame generator", "dlss|fsr|xess"),
             new Field("reflex", "NVIDIA Reflex", "off|on|boost"),
-            new Field("ray_reconstruction", "Ray reconstruction", "off|on"),
             new Field("rain_fix", "Rain fix", "on|off"),
             new Field("weather_fix", "Dynamic weather", "on|off"),
             new Field("motion_blur", "Motion blur", "off|on"),
@@ -133,7 +133,7 @@ namespace Seaglass
                     if (picture) {
                         var key = name.Split('=')[0].Trim().ToLowerInvariant();
                         if (key == "panel_scale") panelScale = true;
-                        if (data.ContainsKey(key) && !Session.Contains(key)) continue;
+                        if (key == "rr_raw" || (data.ContainsKey(key) && !Session.Contains(key))) continue;
                     }
                     output.AppendLine(line);
                 }
@@ -146,12 +146,26 @@ namespace Seaglass
         void WriteSection(StringBuilder output)
         {
             output.AppendLine("[picture]");
-            foreach (var field in Fields.Where(f => !Session.Contains(f.Key)))
-                output.AppendLine(field.Key + " = " + this[field.Key]);
+            foreach (var field in Fields.Where(f => !Session.Contains(f.Key))) {
+                if (field.Key == "ray_reconstruction") {
+                    output.AppendLine("ray_reconstruction = " + (BeerRR ? "on" : this[field.Key]));
+                    if (BeerRR) output.AppendLine("rr_raw = on");
+                } else output.AppendLine(field.Key + " = " + this[field.Key]);
+            }
+        }
+        internal bool BeerRR { get { return this["ray_reconstruction"] == "beer rr"; } }
+        internal void CheckReflections(bool managed, Gpu gpu)
+        {
+            if (!BeerRR) return;
+            if (!managed) throw new InvalidOperationException("Select Use Fast for Beer RR, or choose Standard or Off under Ray reconstruction.");
+            if (!gpu.Rtx && gpu.Name != "Unknown GPU")
+                throw new InvalidOperationException("Beer RR needs an NVIDIA RTX GPU. Select Off under Ray reconstruction.");
         }
         internal void Check()
         {
             bool gen = this["frame_generation"] != "off";
+            if (BeerRR && this["upscaler"] != "dlss")
+                throw new InvalidOperationException("Choose DLSS under Upscaler to use Beer RR. Native render mode is supported.");
             if (this["upscaler"] == "off" && gen)
                 throw new InvalidOperationException("Choose a supported upscaler for frame generation.");
             if (this["upscaler"] != "dlss" && new[]{"neural_rendering","frame_warp","ray_reconstruction"}.Any(k => this[k] == "on"))

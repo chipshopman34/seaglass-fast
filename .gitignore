@@ -27,3 +27,10 @@
 !/tests/Tests.cs
 !/timing/README.md
 !/timing/lib.rs
+!/src/Gameplay.cs
+!/src/FreeRoam.luau
+!/tests/Mock.luau
+!/tests/Scenarios.luau
+!/tests/Faults.luau
+!/tests/Toggles.luau
+!/tests/TestGameplay.ps1
