@@ -8,7 +8,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$expectedPatch = '683eea451d7e91020b0daba8ff7265a70418259233ade453a3fc55fd6893775a'
+$expectedPatch = 'bad0c3166a91909a11db82e023d289275dc41720425f41af28a26025ffdd7cea'
 $expectedManifest = 'd248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $lf = [char]10

@@ -832,7 +832,7 @@ index 9b88341b66f427b3899ecdb81d3be039bbd89f1c..31639a14342c15886451ab29a4c09919
  
      #[test]
 diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
-index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d66916552 100644
+index fbe11f29c195f87bdce82f3d80db56b7c106703f..2f175ce32cb10466d96eac4a3af0334719de0895 100644
 --- a/crates/larp-gpu/src/draw.rs
 +++ b/crates/larp-gpu/src/draw.rs
 @@ -648,6 +648,8 @@
@@ -1716,17 +1716,18 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                  }
                  // SAFETY: an open list; `values` covers the parameter.
                  unsafe { self.sent.constants(list, compute, param, values) };
-@@ -8662,6 +8955,9 @@
-             return;
-         }
-         self.observe_rr_dispatch(p);
+@@ -8720,6 +9013,10 @@
+         #[cfg(feature = "diagnostics")]
+         self.note_views(list, true, None);
+         inc_dispatched();
++        // Observe the completed title command before a host pass replaces its bindings.
 +        if crate::rrraw::armed() && x != 0 && y != 0 && z != 0 {
 +            self.raw_dispatched(list, p);
 +        }
-         let asked = [x, y, z];
-         let groups = if threads { groups_of(p, asked) } else { asked };
-         let ([x, y, z], clamped) = clamp_direct_dispatch(groups, p.group_base.is_some());
-@@ -9515,6 +9811,9 @@
+     }
+ 
+     /// With the pass recorder on (`crate::passrec`), before an execution of
+@@ -9515,6 +9812,9 @@
          } else {
              x
          };
@@ -1736,7 +1737,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          #[cfg(feature = "diagnostics")]
          self.trace("mesh", x, 0);
          let ran = self.prepare_for(list, true).is_some();
-@@ -9545,6 +9844,67 @@
+@@ -9545,6 +9845,67 @@
              DROPPED.fetch_add(1, Ordering::Relaxed);
              #[cfg(feature = "diagnostics")]
              dropped(self.pipeline);
@@ -1804,7 +1805,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          }
      }
  
-@@ -10046,7 +10406,7 @@
+@@ -10046,7 +10407,7 @@
              if let Some(gpu) = self.cached_cbv(range, CbvFill::Fed, || !list.defers_gpu_write(address as usize, size as usize)) {
                  return Ok(gpu);
              }
@@ -1813,7 +1814,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                  let disposition = list.defer_fill(to, address as *const u8, size as usize, crate::host::StepFrom::FillTable);
                  let cpu = self.cbv_fill_range(range) && !list.defers_gpu_write(address as usize, size as usize);
                  self.cache_cbv(range, sg, CbvFill::Fed.deferred(disposition, cpu));
-@@ -10083,7 +10443,7 @@
+@@ -10083,7 +10444,7 @@
              }
              if shadow.pieces_buffer()
                  && let Some(from) = crate::pieces::readable_unwritten(address, u64::from(size), crate::pieces::Reader::Constants)
@@ -1822,7 +1823,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              {
                  // SAFETY: `size` bytes of list scratch held until reset.
                  let into = unsafe { std::slice::from_raw_parts_mut(to, size as usize) };
-@@ -10098,7 +10458,7 @@
+@@ -10098,7 +10459,7 @@
          if crate::regions::touches_owned(address as usize, size as usize) {
              crate::regions::refused(crate::regions::Refused::Constants, address as usize, size as usize);
          }
@@ -1831,7 +1832,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              let disposition = list.defer_fill(to, address as *const u8, size as usize, crate::host::StepFrom::FillTable);
              let cpu = source == PromotedSource::Cpu && !crate::heapfeed::holds(address, len) && self.cbv_fill_range(range);
              self.cache_cbv(range, sg, CbvFill::Title.deferred(disposition, cpu));
-@@ -10224,7 +10584,7 @@
+@@ -10224,7 +10585,7 @@
                      inc_promoted_srv(6);
                      return Ok((gpu, 0));
                  }
@@ -1840,7 +1841,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                      let copy_len = size as usize;
                      // SAFETY: `to` is mapped for `need` bytes on an upload heap.
                      unsafe { std::ptr::write_bytes(to.add(copy_len), 0, need as usize - copy_len) };
-@@ -10262,7 +10622,7 @@
+@@ -10262,7 +10623,7 @@
                          inc_promoted_srv(2);
                          return Ok((sg, 0));
                      }
@@ -1849,7 +1850,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                          let copy_len = copy_len as usize;
                          // SAFETY: scratch is mapped for `need` bytes and copy_len <= need.
                          unsafe { std::ptr::write_bytes(to.add(copy_len), 0, need as usize - copy_len) };
-@@ -10315,7 +10675,7 @@
+@@ -10315,7 +10676,7 @@
              }
              let copy_len = view_len.min(block_left).min(need) as usize;
              if copy_len > 0
@@ -1858,7 +1859,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              {
                  // SAFETY: `to` is mapped for `need` bytes on an upload heap.
                  unsafe { std::ptr::write_bytes(to.add(copy_len), 0, need as usize - copy_len) };
-@@ -10345,7 +10705,7 @@
+@@ -10345,7 +10706,7 @@
                  && !crate::regions::owned(address as usize, copy_len as usize)
                  && !crate::pieces::holds(address, copy_len)
                  && promoted_mirror_source(list, address, copy_len) == PromotedSource::Cpu
@@ -1867,7 +1868,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              {
                  let copy_len = copy_len as usize;
                  // SAFETY: `to` is mapped for `need` bytes on an upload heap.
-@@ -10357,7 +10717,7 @@
+@@ -10357,7 +10718,7 @@
              if !direct_ok
                  && shadow.pieces_buffer()
                  && let Some(from) = crate::pieces::readable_unwritten(address, copy_len, crate::pieces::Reader::Constants)
@@ -1876,7 +1877,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              {
                  // SAFETY: `to` is mapped for `need` bytes on an upload heap.
                  let scratch = unsafe { std::slice::from_raw_parts_mut(to, need as usize) };
-@@ -10858,7 +11218,7 @@
+@@ -10858,7 +11219,7 @@
                      inc_promoted_table_srv(9);
                      return Some((slot, 0));
                  }
@@ -1885,7 +1886,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                      let buf = buf.to_owned();
                      list.defer_fill(to, address as *const u8, size as usize, crate::host::StepFrom::FillTable);
                      let slot = self.single(heap_key, host)?;
-@@ -10951,7 +11311,7 @@
+@@ -10951,7 +11312,7 @@
                  |idx| host.slot_meta(idx),
                  |q| {
                      let n = stage::numbered_in(base, slots, q.index)?;
@@ -1894,7 +1895,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                          return None;
                      }
                      let ready = if synced {
-@@ -11064,7 +11424,7 @@
+@@ -11064,7 +11425,7 @@
                  let index = fast.index;
                  let n = stage::numbered_in(base, slots, index);
                  if let Some(n) = n {
@@ -1903,7 +1904,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                  }
                  let texture = fast.texture;
                  let mut view_steady = if cfg!(not(feature = "diagnostics")) && from_fast && !fast.has_why {
-@@ -11828,17 +12188,20 @@
+@@ -11828,17 +12189,20 @@
              {
                  self.transient_tables.sync(self.part, scope);
                  let hash = TransientTableCache::hash(layout, count, &built.entries, &snapshot.entries);
@@ -1927,7 +1928,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                      insert = Some((hash, (base, slots)));
                  }
              }
-@@ -12227,7 +12590,7 @@
+@@ -12227,7 +12591,7 @@
              && let Some(n) = stage::numbered_in(base, slots, word)
          {
              debug_assert!(!q.carried || !q.texture, "only buffer slots are carried directly");
@@ -1936,7 +1937,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                  && let Some(lasts) = self.seen.ready(list, n, kind, q.texture)
              {
                  #[cfg(feature = "diagnostics")]
-@@ -12239,7 +12602,7 @@
+@@ -12239,7 +12603,7 @@
                  && taken.index() == word
              {
                  return Ok(match readable(list, kind, taken.view(), Some(&taken))? {
@@ -1945,7 +1946,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                          self.seen.made_ready(list, n, steady);
                          Some(steady.lasts())
                      }
-@@ -12424,12 +12787,10 @@
+@@ -12424,12 +12788,10 @@
              drawstat::add(_what, 1);
          };
          #[cfg(feature = "diagnostics")]
@@ -1961,7 +1962,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          // The word kept for the entry, if it was of this kind.
          let kept_as = |own: Own| kept.and_then(|(was, word)| (was == own).then_some(word));
          // Diagnostics: an entry the layout names as constants whose record
-@@ -12449,43 +12810,7 @@
+@@ -12449,43 +12811,7 @@
          // Fast path for inline constant buffer descriptors: handle directly
          // without constructing a 128-byte `View::Constant` or touching `stage`.
          if let Some(DecodedRecord::Constant(address, size)) = decoded {
@@ -2006,7 +2007,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          }
          let record = match decoded {
              Some(DecodedRecord::Staged(r)) => Some(r),
-@@ -12532,7 +12857,7 @@
+@@ -12532,7 +12858,7 @@
                      |idx| host.slot_meta(idx),
                      |q| {
                          let n = stage::numbered_in(base, slots, q.index)?;
@@ -2015,7 +2016,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                              return None;
                          }
                          let ready = self.seen.ready(list, n, kind, q.texture);
-@@ -12618,11 +12943,11 @@
+@@ -12618,11 +12944,11 @@
                          (false, Found::Fallback) => Sight::Fallback,
                      });
                      match n {
@@ -2029,7 +2030,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                              }
                          }
                      }
-@@ -12662,6 +12987,117 @@
+@@ -12662,6 +12988,117 @@
          self.list_entry_non_staged(list, host, heap_key, kind, read, kept, view)
      }
  
@@ -2147,7 +2148,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
      #[cold]
      #[allow(clippy::too_many_arguments)]
      fn list_entry_non_staged(
-@@ -12681,10 +13117,9 @@
+@@ -12681,10 +13118,9 @@
              drawstat::add(_what, 1);
          };
          #[cfg(feature = "diagnostics")]
@@ -2160,7 +2161,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          let kept_as = |own: Own| kept.and_then(|(was, word)| (was == own).then_some(word));
          let as_constants = || {
              #[cfg(feature = "diagnostics")]
-@@ -12707,38 +13142,9 @@
+@@ -12707,38 +13143,9 @@
              return constants(word);
          }
          match view.as_deref() {
@@ -2202,7 +2203,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              Some(view) => {
                  let index = match kept_as(Own::View) {
                      Some(index) => index,
-@@ -12946,6 +13352,7 @@
+@@ -12946,6 +13353,7 @@
          self.byte_views.retain(|&(heap, ..), index| keep(heap, *index));
          self.table_const_raw_srv.retain(|&(heap, ..), index| keep(heap, *index));
          self.const_raw_srv.retain(|&(heap, ..), index| keep(heap, *index));
@@ -2210,7 +2211,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          self.table_srv_slot_cache.retain(|&(heap, ..), binding| keep(heap, binding.slot));
          self.last_list_view = (0, 0, 0);
          self.singles = singles;
-@@ -13056,6 +13463,9 @@
+@@ -13056,6 +13464,9 @@
          first_instance: u32,
      ) {
          if self.masked_out() {
@@ -2220,7 +2221,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              return;
          }
          #[cfg(feature = "diagnostics")]
-@@ -13105,6 +13515,15 @@
+@@ -13105,6 +13516,15 @@
                  list.list
                      .DrawInstanced(count, instances, from, first_instance)
              };
@@ -2236,7 +2237,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              #[cfg(feature = "diagnostics")]
              crate::passrec::after(list, recorded);
              #[cfg(feature = "diagnostics")]
-@@ -13238,6 +13657,9 @@
+@@ -13238,6 +13658,9 @@
          first_instance: u32,
      ) {
          if self.masked_out() {
@@ -2246,7 +2247,64 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              return;
          }
          #[cfg(feature = "diagnostics")]
-@@ -14440,6 +14862,7 @@
+@@ -13776,6 +14199,26 @@
+         });
+         // SAFETY: an open list with everything set; the scratch buffer and
+         // host copies are kept alive by the list, and the signature is cached on `self.last_sig`.
++        // Only a dispatch with work can produce a raw input. The title count
++        // lives on the GPU. Use a single snapshot for the title command, the
++        // following host passes, and the post-fence execution evidence.
++        let raw_dispatch = exec_kind == DISPATCH && max != 0 && crate::rrraw::armed();
++        let raw_gate = if raw_dispatch {
++            counter.as_ref().zip(p.raw_program()).and_then(|((source, address), program)| {
++                crate::rrraw::state::role_of(program)?;
++                Some(if crate::rrraw::indirect::supported(program) {
++                    crate::rrraw::indirect::prepare(list, &source.buffer, source.offset(*address))
++                } else {
++                    Err("the raw indirect program requires a known dispatch count")
++                })
++            })
++        } else {
++            None
++        };
++        let (count_resource, count_offset) = match &raw_gate {
++            Some(Ok(gate)) => (Some(gate.buffer()), 0),
++            _ => (counter.as_ref().map(|(s, _)| &s.buffer), counter.as_ref().map_or(0, |(s, at)| s.offset(*at))),
++        };
+         let signature = &self.last_sig.2.as_ref().unwrap().0;
+         if let Some((param, dword)) = parts {
+             unsafe {
+@@ -13794,8 +14237,8 @@
+                     max,
+                     bounded,
+                     at,
+-                    counter.as_ref().map(|(s, _)| &s.buffer),
+-                    counter.as_ref().map_or(0, |(s, at)| s.offset(*at)),
++                    count_resource,
++                    count_offset,
+                 )
+             }
+         }
+@@ -13807,6 +14250,18 @@
+         self.note_views(list, kind == DISPATCH, Some(if parts.is_some() { None } else { Some((arguments, len)) }));
+         if kind == DISPATCH {
+             inc_dispatched();
++            if raw_dispatch {
++                match raw_gate {
++                    Some(Ok(gate)) => gate.run(list, || self.raw_dispatched(list, p)),
++                    Some(Err(why)) => {
++                        if let (_, Some(frame)) = self.take_raw_binding() {
++                            crate::rrraw::state::boot_refused(frame, why);
++                        }
++                    }
++                    None if counter.is_none() => self.raw_dispatched(list, p),
++                    None => {}
++                }
++            }
+         } else {
+             inc_drawn();
+         }
+@@ -14440,6 +14895,7 @@
          // declare: the fed heap. Through any other copy they are declared at
          // every use.
          let declared = kind == ResourceType::Uav && !shadow.writes_stay();
@@ -2254,7 +2312,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          if shadow.only_held() {
              let _first = shadow.owned_use(list, address, len, Ask::sized(who, len));
              steady = match (shadow.uploaded(), declared) {
-@@ -14454,9 +14877,14 @@
+@@ -14454,9 +14910,14 @@
                  drawstat::add(drawstat::OWNED_OBJECT, u64::from(matches!(steady, Some(Steady::Object))));
              }
          } else {
@@ -2272,7 +2330,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              }
              #[cfg(feature = "diagnostics")]
              {
-@@ -14470,7 +14898,9 @@
+@@ -14470,7 +14931,9 @@
              // A shader that cannot store to buffers leaves the range as
              // the title has it: nothing to find afterwards.
              if STORES.get() {
@@ -2283,7 +2341,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
              } else {
                  #[cfg(feature = "diagnostics")]
                  {
-@@ -14657,6 +15087,23 @@
+@@ -14657,6 +15120,23 @@
      Ready { pipeline: P, expand_rects: bool },
  }
  
@@ -2307,7 +2365,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
  fn skip_masked_draw(class: Quad, first_stage_stores: impl FnOnce() -> bool) -> bool {
      matches!(class, Quad::Pixels(0, _)) && !first_stage_stores()
  }
-@@ -14895,6 +15342,55 @@
+@@ -14895,6 +15375,55 @@
      }
  
      #[test]
@@ -2363,7 +2421,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
      fn sent_static_masks_are_consumed_once_and_isolated_by_bind_point() {
          // CBV, SRV, RTAS, static table, volatile SRV/UAV tables, sampler, UAV.
          let args = [Arg::Cbv, Arg::Srv, Arg::Srv, Arg::Table, Arg::Table, Arg::Table, Arg::Table, Arg::Uav];
-@@ -14966,13 +15462,13 @@
+@@ -14966,13 +15495,13 @@
      fn read_entry_memo_requires_matching_slot_and_ready() {
          let mut memo = StagedMemo { enabled: true, ..Default::default() };
          let mut seen = Seen::default();
@@ -2379,7 +2437,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          assert_eq!(read(&mut seen, 12), Some((true, Lasts::Textures)));
          assert_eq!(read(&mut seen, 11), None);
          seen.empty_list_bits();
-@@ -14982,8 +15478,8 @@
+@@ -14982,8 +15511,8 @@
      fn transient_fixture() -> (Built, Seen, StagedScope) {
          let scope = StagedScope { heap_key: 1, list_id: 2, live_serial: 3, moved: 4, seq: 5, published: 6 };
          let mut seen = Seen::default();
@@ -2390,7 +2448,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          let mut built = Built {
              made: true, layout: 100, count: 2, chunk: 7, offset: 128, heap: 1, list: 2, live: 3,
              counts: Counts { moved: 4, ..Default::default() },
-@@ -14994,6 +15490,35 @@
+@@ -14994,6 +15523,35 @@
          };
          built.owe();
          (built, seen, scope)
@@ -2426,7 +2484,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
      }
  
      #[test]
-@@ -15193,7 +15718,7 @@
+@@ -15193,7 +15751,7 @@
          b.count = TRANSIENT_MAX_SLOTS + 1;
          assert!(!eligible(&b, &seen));
          b.count = 2;
@@ -2435,7 +2493,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          assert!(!eligible(&b, &seen));
      }
  
-@@ -15206,7 +15731,7 @@
+@@ -15206,7 +15764,7 @@
          hit.copy_standing(&a);
          assert!(hit.found.is_empty());
          assert_eq!((hit.chunk, hit.offset), (7, 128));
@@ -2444,7 +2502,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          let check = |b: &mut Built, seen: &mut Seen| b.check_transient_reads(reads, |word, kind, texture| {
              seen.ready_with((word - 10) as usize, kind, texture, |_| {}).is_some()
          });
-@@ -15214,7 +15739,7 @@
+@@ -15214,7 +15772,7 @@
          assert_eq!(hit.owed, 1);
          assert!(hit.owes(0) && !hit.owes(1));
          assert!(!hit.ready_for(reads)); // read_entry must run
@@ -2453,7 +2511,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          hit.copy_standing(&a);
          check(&mut hit, &mut seen);
          assert!(hit.ready_for(reads));
-@@ -15236,7 +15761,7 @@
+@@ -15236,7 +15794,7 @@
          let mut memo = StagedMemo { enabled: true, ..Default::default() };
          let scope = StagedScope { heap_key: 1, list_id: 2, live_serial: 3, moved: 4, seq: 5, published: 6 };
          let mut seen = Seen::default();
@@ -2462,7 +2520,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          let key = StagedMemo::key(&crate::descriptor::Record { generation: 3, i: 11, carried: [0; 5] });
          assert_eq!(key, (3 << 32) | 11);
          let mut hit = |memo: &mut StagedMemo, key, region| {
-@@ -15283,8 +15808,8 @@
+@@ -15283,8 +15841,8 @@
      fn staged_memo_two_ways_evict_lru_and_reject_mutated_carries() {
          let mut memo = StagedMemo { enabled: true, ..Default::default() };
          let mut seen = Seen::default();
@@ -2473,7 +2531,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          let mut keys = (1..).filter(|&key| StagedMemo::index(key) == 0).map(memo_record);
          let (a, b, c) = (keys.next().unwrap(), keys.next().unwrap(), keys.next().unwrap());
          let mut hit = |memo: &mut StagedMemo, r: &crate::descriptor::Record| {
-@@ -15323,7 +15848,7 @@
+@@ -15323,7 +15881,7 @@
          let mut state = State::default();
          state.staged_memo.enabled = true;
          let mut seen = Seen::default();
@@ -2482,7 +2540,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          let r = memo_record(5);
          let mut hit = |s: &mut State| {
              s.staged_memo.repeat(&r, (10, 1), &mut seen, false, None, |_, _, _| None).is_some()
-@@ -15366,20 +15891,20 @@
+@@ -15366,20 +15924,20 @@
              result.map(|(_, lasts)| lasts)
          };
          memo.insert(&memo_record(42), 12, true, 2, 0);
@@ -2508,7 +2566,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          assert_eq!(bind(&mut memo, &mut seen, ResourceType::Srv, true, false), None);
          assert_eq!(readable_calls, 5);
      }
-@@ -15417,6 +15942,46 @@
+@@ -15417,6 +15975,46 @@
          state.table_const_raw_srv.insert(key, 9);
          state.clear();
          assert!(state.table_const_raw_srv.is_empty());
@@ -2555,7 +2613,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
      }
  
      #[test]
-@@ -15743,6 +16308,15 @@
+@@ -15743,6 +16341,15 @@
      }
  
      #[test]
@@ -2571,7 +2629,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
      fn resolved_quad_mask_suppresses_only_empty_draws_without_stage_stores() {
          assert!(skip_masked_draw(Quad::Pixels(0, false), || false));
          assert!(!skip_masked_draw(Quad::Pixels(0, false), || true));
-@@ -15860,6 +16434,74 @@
+@@ -15860,6 +16467,74 @@
          snapshot.capture(&b, None, true, 0, reads, &[0], |k| table_handle(address, 2, k));
          assert_eq!(snapshot.entries, [table[0], table[1], [0; 4]]);
          assert_eq!(snapshot.halves, [table[0]]);
@@ -2646,7 +2704,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
      }
  
      #[test]
-@@ -16269,6 +16911,8 @@
+@@ -16269,6 +16944,8 @@
          state.singles = SingleSlots { heap: 7, remaining: 12..14 };
          state.list_views.insert((7, 1), 11);
          state.byte_views.insert((8, [1; 4], 0), 12);
@@ -2655,7 +2713,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          let mut built = Built { made: true, words: vec![11], ..Built::default() };
          for prior in [false, true] {
              built.prior = prior;
-@@ -16277,11 +16921,13 @@
+@@ -16277,11 +16954,13 @@
                  assert_eq!(slot, 12);
                  built.words[0] = slot;
                  state.list_views.insert((7, 0), slot);
@@ -2669,7 +2727,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
                  state.last_list_view = (7, 2, 30);
                  None
              });
-@@ -16292,6 +16938,9 @@
+@@ -16292,6 +16971,9 @@
              assert_eq!(state.list_views.len(), 1);
              assert_eq!(state.list_views[&(7, 1)], 11);
              assert_eq!(state.byte_views[&(8, [1; 4], 0)], 12);
@@ -2679,7 +2737,7 @@ index fbe11f29c195f87bdce82f3d80db56b7c106703f..0bb5555bb3ae3f455b8b3744d6eb431d
          }
          let result = state.try_table_slots(|state| {
              let slot = state.singles.take(7)?;
-@@ -17635,8 +18284,8 @@
+@@ -17635,8 +18317,8 @@
      fn staged_memo_has_carried_flag_and_bias_mask_are_exact() {
          let mut memo = StagedMemo { enabled: true, ..Default::default() };
          let mut seen = Seen::default();
@@ -6278,10 +6336,11 @@ index 717d969b5cf81fd7682cbc6749c574dafc257cb6..959f9c4500358e3cb29306c15f54c684
 +    true
 +}
 diff --git a/crates/larp-gpu/src/shadow.rs b/crates/larp-gpu/src/shadow.rs
-index 6c809c1a1ddaaa45f0a0d335433785ed3ed3c894..0b0763a1a4ae8beaf701108c8f472044df83997b 100644
+index 6c809c1a1ddaaa45f0a0d335433785ed3ed3c894..428252d6ba7197931c7c384b87cd852aed1610c7 100644
 --- a/crates/larp-gpu/src/shadow.rs
 +++ b/crates/larp-gpu/src/shadow.rs
-@@ -2947,4 +2947,26 @@ impl Shadow {
+@@ -2946,6 +2946,28 @@
+         (from - start, (address + len).clamp(from, end) - start)
      }
  
 +    /// Fuses [`Shadow::refresh`] and [`Shadow::gpu_writes`] for a plain
@@ -6308,6 +6367,51 @@ index 6c809c1a1ddaaa45f0a0d335433785ed3ed3c894..0b0763a1a4ae8beaf701108c8f472044
 +
      /// Shaders of `list` may write `[address, address + len)` of the copy
      /// (unordered access): after the list's submission has run, the range
+     /// is copied back into title memory, where the title reads it; until
+@@ -5649,6 +5671,34 @@
+ /// drop takes back (`impl Drop for Shadow`).
+ #[track_caller]
+ fn lookup(address: u64, len: u64, end: u64) -> Result<Option<Arc<Shadow>>, UploadUnavailable> {
++    lookup_impl::<true>(address, len, end)
++}
++
++/// The reflection resolve runs after the original dispatch. Follow its
++/// live descriptor, never a new loose CPU window over GPU-owned memory.
++/// Look up the entire range again if the registration changed.
++pub(crate) fn reflection_constants(address: u64, len: u64, taken: bool) -> Option<Arc<Shadow>> {
++    if in_null_page(address) || len == 0 || !address.is_multiple_of(4) {
++        return None;
++    }
++    let end = address.checked_add(len)?;
++    if crate::pieces::holds(address, len) {
++        return crate::pieces::answer(address);
++    }
++    if let Some(copy) = kept(address, end, |v| Arc::clone(v)) {
++        return Some(copy);
++    }
++    if taken {
++        return lookup_impl::<false>(address, len, end).ok().flatten().filter(|s| s.only_held());
++    }
++    let map = buffers();
++    holding_entry(&map, address, end)?.1.shadow.clone()
++}
++
++#[track_caller]
++fn lookup_impl<const ALLOW_WINDOW: bool>(
++    address: u64, len: u64, end: u64,
++) -> Result<Option<Arc<Shadow>>, UploadUnavailable> {
+     // Upload memory made for a copy's first upload ([`first_sends`]),
+     // carried to the next try. Declared before the table's guards: what is
+     // left of it is dropped after they are let go.
+@@ -5660,7 +5710,7 @@
+         let (key, seen, plan) = {
+             let map = buffers();
+             let Some((key, entry, from)) = holding_entry(&map, address, end) else {
+-                return Ok(missed(map, address, end, len));
++                return Ok(if ALLOW_WINDOW { missed(map, address, end, len) } else { None });
+             };
+             if let Some(shadow) = &entry.shadow {
+                 // The fed heap, which is no buffer object's: its copy stands
 diff --git a/crates/larp-gpu/src/sharpen.rs b/crates/larp-gpu/src/sharpen.rs
 index 3d57d5e4fe26d8da8a9a450b8a99d7e428ec8426..1ef4226335a451fa2bc2efea9980a82de907cd5e 100644
 --- a/crates/larp-gpu/src/sharpen.rs
@@ -30809,10 +30913,10 @@ index 0000000000000000000000000000000000000000..4c00c61a221c01e8dab9ae305ceb787a
 +}
 diff --git a/crates/larp-gpu/src/rrraw.rs b/crates/larp-gpu/src/rrraw.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..ee2196f35aa64c029cd6ee4758f7d21bfc398a0c
+index 0000000000000000000000000000000000000000..e20430f4cb852219c3f0fb6a99e7790809d4efe8
 --- /dev/null
 +++ b/crates/larp-gpu/src/rrraw.rs
-@@ -0,0 +1,1884 @@
+@@ -0,0 +1,1892 @@
 +pub(crate) mod distance;
 +pub(crate) mod energy;
 +pub(crate) mod guides;
@@ -31171,9 +31275,7 @@ index 0000000000000000000000000000000000000000..ee2196f35aa64c029cd6ee4758f7d21b
 +    let end = address.checked_add(len)?;
 +    let taken = crate::regions::touches_taken(usize::try_from(address).ok()?, N);
 +    let shadow = match view {
-+        // VODKA GAP: LMB `shadow::find_ahead` / `peek_existing` have no VODKA equivalent yet, so
-+        // constant views yield no copy here and the raw reflection code declines them.
-+        View::Constant(..) => None,
++        View::Constant(..) => crate::shadow::reflection_constants(address, len, taken),
 +        _ => crate::descriptor::host::try_buffer_copy(&view).ok().flatten()
 +            .filter(|(_, base, bytes)| *base == address && *bytes >= len)
 +            .map(|(copy, _, _)| copy.shared()),
@@ -32307,6 +32409,48 @@ index 0000000000000000000000000000000000000000..ee2196f35aa64c029cd6ee4758f7d21b
 +    EVAL_RAW.store(false, Relaxed);
 +}
 +
++#[cfg(test)]
++mod rrraw_gpu_frame_tests {
++    use super::*;
++
++    #[test]
++    fn rr_raw_taken_constant_range_uses_live_gpu_backing_at_the_bound_offset() {
++        let host = crate::host::host().unwrap();
++        let list = host.new_list().unwrap();
++        let title = Box::new([0u32; 512]);
++        let address = title.as_ptr() as usize;
++        let len = size_of_val(&*title);
++        assert!(crate::shadow::reflection_constants(0, FRAME_BYTES as u64, true).is_none());
++        assert!(crate::shadow::reflection_constants(u64::MAX - 3, 32, true).is_none());
++        assert!(crate::shadow::reflection_constants(address as u64, 0, true).is_none());
++        assert!(crate::regions::take(address, len));
++        assert!(crate::shadow::reflection_constants(address as u64, FRAME_BYTES as u64, true).is_none());
++        crate::shadow::register(address, address as u64, len as u64);
++        struct Registered(usize);
++        impl Drop for Registered {
++            fn drop(&mut self) {
++                crate::regions::untake(self.0);
++                crate::shadow::unregister(self.0, self.0 as u64);
++            }
++        }
++        let _registration = Registered(address);
++        let view = || Some(View::Constant(address as u64 + 12, 0x340));
++        assert!(constants::<FRAME_BYTES>(view()).is_none());
++        let frame = resolve_gpu_constant_slice::<FRAME_BYTES>(&list, view()).unwrap();
++        assert!(matches!(frame.energy([0x190, 0x90, 0x74]), energy::Constants::Gpu(_)));
++        let slice = frame.gpu().unwrap();
++        assert!(crate::shadow::reflection_constants(address as u64, len as u64 + 4, true).is_none());
++        let backing = crate::shadow::reflection_constants(address as u64 + 12, FRAME_BYTES as u64, true).unwrap();
++        assert_eq!(slice.resource, &backing.buffer);
++        assert_eq!(slice.offset, backing.offset_in(address as u64 + 12).unwrap());
++        assert_eq!(slice.size, FRAME_BYTES as u32);
++        assert!(resolve_gpu_constant_slice::<FRAME_BYTES>(&list, Some(View::Constant(address as u64 + 1, 0x340))).is_none());
++        assert!(resolve_gpu_constant_slice::<FRAME_BYTES>(&list, Some(View::Constant(address as u64, 8))).is_none());
++        list.close();
++        list.release();
++    }
++}
++
 +#[cfg(any())] // VODKA GAP: LMB test helpers (new_for_test, *_for_test) are not ported
 +mod tests {
 +    use super::*;
@@ -32629,38 +32773,6 @@ index 0000000000000000000000000000000000000000..ee2196f35aa64c029cd6ee4758f7d21b
 +        let mut count = 0;
 +        drain_stamps(|| Err((1, "lost")), |_, _, _| count += 1);
 +        assert_eq!(count, STAMP_POLLS);
-+    }
-+
-+    #[test]
-+    fn rr_raw_taken_constant_range_uses_live_gpu_backing_at_the_bound_offset() {
-+        let host = crate::host::host().unwrap();
-+        let list = host.new_list().unwrap();
-+        let title = Box::new([0u32; 512]);
-+        let address = title.as_ptr() as usize;
-+        let len = size_of_val(&*title);
-+        assert!(crate::regions::take(address, len));
-+        crate::shadow::register(address, address as u64, len as u64);
-+        struct Registered(usize);
-+        impl Drop for Registered {
-+            fn drop(&mut self) {
-+                crate::regions::untake(self.0);
-+                crate::shadow::unregister(self.0, self.0 as u64);
-+            }
-+        }
-+        let _registration = Registered(address);
-+        let view = || Some(View::Constant(address as u64 + 12, 0x340));
-+        assert!(constants::<FRAME_BYTES>(view()).is_none());
-+        let frame = resolve_gpu_constant_slice::<FRAME_BYTES>(&list, view()).unwrap();
-+        assert!(matches!(frame.energy([0x190, 0x90, 0x74]), energy::Constants::Gpu(_)));
-+        let slice = frame.gpu().unwrap();
-+        let backing = crate::shadow::find_ahead(address as u64 + 12, FRAME_BYTES as u64).unwrap();
-+        assert_eq!(slice.resource, &backing.buffer);
-+        assert_eq!(slice.offset, backing.offset_in(address as u64 + 12).unwrap());
-+        assert_eq!(slice.size, FRAME_BYTES as u32);
-+        assert!(resolve_gpu_constant_slice::<FRAME_BYTES>(&list, Some(View::Constant(address as u64 + 1, 0x340))).is_none());
-+        assert!(resolve_gpu_constant_slice::<FRAME_BYTES>(&list, Some(View::Constant(address as u64, 8))).is_none());
-+        list.close();
-+        list.release();
 +    }
 +
 +    #[test]
