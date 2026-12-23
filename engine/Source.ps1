@@ -2,18 +2,18 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Root, [switch]$Offline)
 $ErrorActionPreference = 'Stop'
-$revision = 'da4549a766325faecbd58d7c0b830b1614d2b44b'
-$expected = 'F4F2F90D33C7E2C303ED93BA57C99C3183FD51464A750913FDF106CFB69D112F'
+$revision = 'b97d1a94dc5a3dd8f063efb51b03c734fbf9af59'
+$expected = 'B02C0EFB26A5DCBDFB31E4A00B5B210F41729559CE5D197C7F51D90C705FA7C6'
 $archive = Join-Path $Root 'upstream-source.zip'
 if (!(Test-Path -LiteralPath $archive)) {
     if ($Offline) { throw 'No offline source archive.' }
-    $url = "https://codeload.github.com/skuza-oss/vodka/zip/$revision"
+    $url = "https://git.vodka.build/skuza/vodka/archive/$revision.zip"
     $part = $archive + '.' + [Guid]::NewGuid().ToString('N') + '.part'
-    Write-Host 'Getting the pinned VODKA 0.8.1 source from GitHub...'
+    Write-Host 'Getting the pinned VODKA 0.9.1 source from git.vodka.build...'
     $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
     & $curl --disable --fail --show-error --location --proto '=https' --proto-redir '=https' --max-time 300 --retry 2 -o $part $url
-    if ($LASTEXITCODE) { throw 'GitHub source download failed. Check your connection and retry.' }
-    if ((Get-FileHash -LiteralPath $part).Hash -ne $expected) { throw 'GitHub archive checksum differs. Stopped before extracting.' }
+    if ($LASTEXITCODE) { throw 'VODKA source download failed. Check your connection and retry.' }
+    if ((Get-FileHash -LiteralPath $part).Hash -ne $expected) { throw 'VODKA archive checksum differs. Stopped before extracting.' }
     [IO.File]::Move($part, $archive)
 }
 if ((Get-FileHash -LiteralPath $archive).Hash -ne $expected) { throw 'Cached source checksum differs. Check the source archive.' }
@@ -22,7 +22,7 @@ if (Test-Path -LiteralPath $src) { throw 'A source tree already exists in this b
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($archive)
 try {
-    $prefix = "vodka-$revision/"
+    $prefix = 'vodka/'
     $base = [IO.Path]::GetFullPath($src) + '\'
     $bytes = 0L
     foreach ($entry in $zip.Entries) {
@@ -38,14 +38,11 @@ try {
     }
 } finally { $zip.Dispose() }
 if (!(Test-Path -LiteralPath "$src\launcher\src\vram-model.json" -PathType Leaf)) { throw 'The pinned source lacks the renderer VRAM model.' }
-# The pinned tree predates the new reflection modules. ApplyDelta checks
-# each parent directory and rejects reparse points before writing its files.
-[void][IO.Directory]::CreateDirectory((Join-Path $src 'crates/larp-gpu/src/rrraw/guides'))
 Write-Host 'Applying the Seaglass Fast renderer changes...'
 & "$PSScriptRoot\ApplyDelta.ps1" -SourceRoot $src -Patch "$PSScriptRoot\seaglass.patch"
 if ((Get-FileHash -LiteralPath "$src\scripts\get-runtimes.ps1").Hash -ne 'BA11AD8E0DF025809F53A8430F3A46BA0D16D83BB72892432857B888B22389D2') {
     throw 'Runtime installer checksum mismatch.'
 }
-if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne '69A130A60A96AB058C21CE73B573914042DEABD28DC39F34267954CC74E5BD34') {
+if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne '9C6CA09E7D8A97FC4C0C242426582B226E0435CAE85223411F06E9A30F433B94') {
     throw 'Cargo package lock mismatch.'
 }

@@ -11,8 +11,8 @@ using System.Windows.Media;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.8.3.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.5.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.8.5.0")]
 [assembly: System.Reflection.AssemblyProduct("Seaglass Fast")]
 
 namespace Seaglass
@@ -59,7 +59,7 @@ namespace Seaglass
             ReflectEngine();
             ShowPath("GamePath", state.Game);
             BuildEditor();
-            Apply(state.Options);
+            DisplayProfile();
             Page("Play");
             foreach (var name in new[]{"Play","Graphics","Gameplay","Saves"}) Bind(name + "Tab", () => Page(name));
             Bind("PickFolder", Folder);
@@ -97,7 +97,7 @@ namespace Seaglass
                 state.Plan(false);
                 Status("Files found. The renderer checks hardware at startup.");
             });
-            Bind("Save", () => { state.Options.Check(); state.Save(); Status("Profile saved on this PC."); });
+            Bind("Save", () => { RequireStopped(); state.Save(); Status("Profile saved on this PC."); });
             Bind("Launch", () => Start(false));
             Bind("Prepare", () => Start(true));
             Bind("OpenFolder", () => { Directory.CreateDirectory(state.Root); Process.Start("explorer.exe", "\"" + state.Root + "\""); });
@@ -143,7 +143,7 @@ namespace Seaglass
                 case "beer rr": return "Beer RR (experimental)";
                 case "series-s": return "Series S";
                 case "series-x": return "Series X";
-                case "dlss": case "fsr": case "rcas": case "cas": return item.ToUpperInvariant();
+                case "dlss": case "fsr": case "rcas": case "nis": case "cas": return item.ToUpperInvariant();
                 case "xess": return "XeSS";
                 case "workers": return "Fixed workers";
                 case "adaptive": return "Adaptive (experimental)";
@@ -168,7 +168,7 @@ namespace Seaglass
                         card = new StackPanel();
                         editor.Children.Add(new Border { Style = (Style)View.Resources["Card"], Child = card });
                         card.Children.Add(new TextBlock { Text=groups[f.Key], FontSize=18, FontWeight=FontWeights.SemiBold });
-                        string help = f.Key == "workers" ? "The renderer must support the requested timing controls. Fixed workers match the Fast presets."
+                        string help = f.Key == "workers" ? "Use F10 to adjust smooth frame pacing. The 40 / 60 FPS fallback runs only when native pacing is off."
                             : f.Key == "frame_warp" ? "Requires a compatible renderer, hardware and local NVIDIA components. Leave these off if unsure." : null;
                         if (help != null) card.Children.Add(new TextBlock { Text=help, Style=(Style)View.Resources["Body"], Margin=new Thickness(0,5,0,2) });
                     }
@@ -197,9 +197,13 @@ namespace Seaglass
         }
         internal void Apply(Profile profile)
         {
+            state.SelectPreset(profile);
+            DisplayProfile();
+        }
+        void DisplayProfile()
+        {
             loading = true;
-            state.Options = profile;
-            foreach (var f in Profile.Fields) editors[f.Key].SelectedIndex = Array.IndexOf(f.Choices, profile[f.Key]);
+            foreach (var f in Profile.Fields) editors[f.Key].SelectedIndex = Array.IndexOf(f.Choices, state.Options[f.Key]);
             loading = false;
             Changed();
         }
@@ -327,12 +331,12 @@ namespace Seaglass
             bool warm = Bootstrap.NeedsPreparation(state, device, prepare, install);
             string caption = prepare ? "Prepare shaders" : install ? "Set up and play" : "Play";
             string detail = install ?
-                "Build Seaglass Fast on this computer?\n\nSetup will download pinned VODKA 0.8.1 source from GitHub, apply the included changes, compile it and fetch runtime files from their publishers. This requires internet and several GB of space. You will be asked before installing missing Microsoft or Rust tools.\n\n" :
+                "Build Seaglass Fast on this computer?\n\nSetup will download pinned VODKA 0.9.1 source from git.vodka.build, apply the included changes, compile it and fetch runtime files from their publishers. This requires internet and several GB of space. You will be asked before installing missing Microsoft or Rust tools.\n\n" :
                 "Run this trusted renderer and its installed components?\n\n" + state.Engine + "\n\n";
             if (!prepare && state.FreeRoam) {
                 string features = state.Traffic && state.Police ? "Calmer traffic and police grace period" :
                     state.Traffic ? "Calmer traffic" : "Police grace period";
-                detail += features + " will run in single-player free roam. If needed, Seaglass will download and verify VISE 0.7.1 from GitHub in a separate folder. Game build 1.0.2.1 is required.\n\n";
+                detail += features + " will run in single-player free roam. If needed, Seaglass will download and verify VISE 0.9.8 from GitHub in a separate folder. Game build 1.0.2.1 is required.\n\n";
             }
             if (state.PreloadAll) {
                 if (warm) detail += "Run full shader and pipeline preparation before launch. The first pass can take several minutes.\n\n";
@@ -354,7 +358,6 @@ namespace Seaglass
         {
             RequireStopped();
             var play = state.Plan(false);
-            state.InstallSettings();
             if (warm) {
                 string message = state.PreloadAll ? "Full preload — scanning game files…" : "Preparing shaders. The first run may take a while.";
                 Run(state.Plan(true),message,() => {
@@ -380,7 +383,11 @@ namespace Seaglass
                 }
             }
             Run(play,state.FreeRoam ? "Renderer running with free roam options." : "Renderer running.",
-                () => Status("Renderer closed."));
+                () => {
+                    state.RefreshPicture();
+                    DisplayProfile();
+                    Status("Renderer closed.");
+                });
         }
         async void Run(ProcessStartInfo info, string status, Action done, bool full = false)
         {

@@ -1,12 +1,20 @@
 # Seaglass Fast source notices
 
-Modified on 19, 20 and 21 December 2026 for the Seaglass Fast community build.
+Modified on 19–23 December 2026 for the Seaglass Fast community build.
 
 The Seaglass launcher, setup scripts, timing examples and original changes are offered under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE). Existing source remains subject to its applicable notices. The software is provided without warranty.
 
+## Changes on 23 December 2026
+
+- [VODKA 0.9.1](https://git.vodka.build/skuza/vodka/src/commit/b97d1a94dc5a3dd8f063efb51b03c734fbf9af59), by skuza and contributors, is the current upstream base. Setup verifies the pinned archive before applying the Seaglass patch. See the [upstream source and credits](https://git.vodka.build/skuza/vodka/src/commit/b97d1a94dc5a3dd8f063efb51b03c734fbf9af59/README.md).
+- Seaglass adapted the [glass guide correction](https://git.vodka.build/skuza/vodka/pulls/63), [memory trimming changes](https://git.vodka.build/skuza/vodka/pulls/64) and [descriptor and ray tracing optimizations](https://git.vodka.build/skuza/vodka/pulls/79) from VODKA contributors.
+- [Larp More Better](https://github.com/larp-more-better/larp-more-better/pull/554) contributed the reflection highlight changes. This release uses the upstream raw reflection implementation.
+- [Leila v2.2.0](https://github.com/tshadofr/Leila/releases/tag/v2.2.0), by tshadofr and contributors, inspired the active worker limit during gameplay.
+- Seaglass retains its scheduling, overlays and custom shadow variants. Setup compiles the shaders locally. This release also updates launcher settings migration and the optional verified VISE runtime.
+
 ## Renderer history
 
-- [VODKA 0.8.1](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b), by skuza and contributors, is the base of the source patch. Its declared license is GPL-3.0-or-later. See the [upstream credits](https://github.com/skuza-oss/vodka/blob/da4549a766325faecbd58d7c0b830b1614d2b44b/README.md#license-and-credits) for the full history and third-party notices. The local installation retains the upstream README, changes and license.
+- [VODKA 0.8.1](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b), by skuza and contributors, was the base for Seaglass 0.8.3. Its declared license is GPL-3.0-or-later. See the [upstream credits](https://github.com/skuza-oss/vodka/blob/da4549a766325faecbd58d7c0b830b1614d2b44b/README.md#license-and-credits) for the full history and third-party notices. The local installation retains the upstream README, changes and license.
 - Parts of the renderer changes trace through the local Stride 0.1 work based on VODKA 0.7.6, revision `0f331e0875b1fec4acfb663a098a4d4bd7bc0fdc`. They include adaptations of Larp More Better 0.7.0-experimental, revision `862f596cfdfa64e048322106a8caba3ae2083d05` (GPL-3.0-or-later), in areas including drawing, frames, ray tracing and pipeline management. Earlier work includes larp-frontier by CuddlyBlanket at `3355eda`, larp by CNF and contributors, and VIctory by Marvisak and contributors.
 - The local-light visibility correction adapts [life2015's work](https://github.com/life2015/vodka/commit/6106c04b) under GPL-3.0-or-later, proposed in [VODKA PR 3847](https://github.com/skuza-oss/vodka/pull/3847). The adaptive audio changes draw on [bmarcnhii1-max's proposal](https://github.com/skuza-oss/vodka/pull/3195).
 - [VIctory Suspect 1.0.1](https://git.victorybogdy.com/victory-bogdy/victory-suspect/releases/tag/v1.0.1) inspired request aging and a DLSS history reset after extended pauses. [Clancy 1.10 by ka1qux](https://github.com/ka1qux/clancy-larp/releases/tag/v1.10.0) inspired the video memory hint for lower-memory discrete GPUs.
@@ -34,7 +42,7 @@ The experimental Beer RR option adapts [freyandere’s VODKA reference port #509
 
 ## Gameplay options added on 21 December 2026
 
-The Seaglass single-player traffic and police script, launch controls and simulation tests are part of this source distribution. The launcher can download the [VISE 0.7.1 Windows runtime](https://github.com/letilav0/VISE/releases/tag/v0.7.1) by letilav0 and contributors on request. Only the files needed to run the Luau script and their licenses are selected. No VISE or Luau binaries are in this release. The runtime keeps the VISE and Luau license notices in its licenses directory.
+The Seaglass single-player traffic and police script, launch controls and simulation tests are part of this source distribution. The launcher can download the [VISE 0.9.8 Windows runtime](https://github.com/letilav0/VISE/releases/tag/v0.9.8) by letilav0 and contributors on request. Only the files needed to run the Luau script and their licenses are selected. No VISE or Luau binaries are in this release. The runtime keeps the VISE and Luau license notices in its licenses directory.
 
 References include [Kerosene’s traffic research](https://kerosene.gg/research/world/population-and-traffic/), [driving notes](https://kerosene.gg/research/vehicles/auto-drive/) and the provisional [witness](https://github.com/ragetools/vi-natives/blob/main/natives/LAW/_SuppressWitnessReportsForPed.md) and [law reaction](https://github.com/ragetools/vi-natives/blob/main/natives/LAW/_SuppressLawReactionsToPed.md) names from vi-natives. Seaglass is an independent project.
 

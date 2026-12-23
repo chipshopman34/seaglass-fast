@@ -16,18 +16,18 @@ namespace Seaglass
     // The launcher, base renderer, game and externally selected renderers stay separate.
     internal static class Gameplay
     {
-        const string Bundle = "VISE-Runner-Bundle-0.7.1-windows-x64";
-        const string Address = "https://github.com/letilav0/VISE/releases/download/v0.7.1/" + Bundle + ".zip";
-        const string Digest = "FE435141E72282498AEA1E2E82FD5A4058B3642964179A5935F323EF9100D2AD";
-        const int BundleBytes = 6509257;
+        const string Bundle = "VISE-Runner-Bundle-0.9.8-windows-x64";
+        const string Address = "https://github.com/letilav0/VISE/releases/download/v0.9.8/" + Bundle + ".zip";
+        const string Digest = "5D1E76C053630D163497635390DA769F77DCA5F99097079C472ED06BF4919F35";
+        const int BundleBytes = 17525573;
         const string Config = "[vise]\nenable_overlay = false\ntick_hz = 60\ngame_tick = frame\n" +
-            "log_level = info\nenable_luau_watch = false\n\n[luau]\nmax_scripts = 1\n";
+            "log_level = info\nupdate_reminder = false\nenable_plugin_watch = false\nenable_luau_watch = false\n\n[luau]\nmax_scripts = 1\n";
         static readonly string[] LocalRuntime = { "vodka.exe", "SDL3.dll", @"D3D12\D3D12Core.dll" };
         // This is the entire selection. Leave menus, examples and input plugins out.
         static readonly Dictionary<string,string> Pinned = new Dictionary<string,string> {
-            { @"xinput1_4.dll", "97CD3D0FD5914870E87814970FE469CCB1CE78A6BA43A357A30743767430E759" },
-            { @"vise_core.dll", "F7773F6B41F012008325A9302D549E5E1E6465D2221FD6C7CBC540E8D0DD6688" },
-            { @"plugins\vise-luau.asi", "7EBE824F3F38F539ECF3737B3F6AE951E5904FB056B6AE86C9E835330FEAEBCD" },
+            { @"xinput1_4.dll", "08359304FA3D924B9D0A73D32F9C16EBE27B3843F3F2A52A190901F6AC3A843E" },
+            { @"vise_core.dll", "8E641290AEBF516E4E10D52FA46BA48D5A5FDF8C528E8936376D9A52ED12A1E4" },
+            { @"plugins\vise-luau.asi", "9A99DCE42F886C6FB7E3842204451F122B95C4AD51B86A01FE05D773CAFA9466" },
             { @"profiles\1.0.2.1.json", "4716AFF968E8541F5920D983673C901961A6A1DB96353110E928FF70D6BDFA22" },
             { @"profiles\natives.1.0.2.1.json", "2AE5631F14F1C71BA3309EC6371226841128AF288C10C6068C3819B2E24E15FD" },
             { @"licenses\VISE.txt", "F2ABFC0F7F7168FFC35149304D20099C85CBE78C48BD64DD51B91775611E0C15" },
@@ -70,7 +70,7 @@ namespace Seaglass
                     !(uri.Host == "github.com" || uri.Host.EndsWith(".githubusercontent.com",StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidDataException("Unexpected script runtime download location.");
                 var request = (HttpWebRequest)WebRequest.Create(uri);
-                request.UserAgent = "Seaglass-Fast/0.8.3";
+                request.UserAgent = "Seaglass-Fast/0.8.5";
                 request.AllowAutoRedirect = false;
                 request.Timeout = request.ReadWriteTimeout = 60000;
                 using (var response = (HttpWebResponse)request.GetResponse()) {

@@ -13,6 +13,7 @@ namespace Seaglass
         internal readonly string Root, Data, SavesPath, Cache, Settings, Preset;
         internal string Engine = "", Game = "";
         internal Profile Options = new Profile();
+        Profile loadedPicture;
         // Local startup preferences survive preset changes without altering shared profiles.
         internal bool PreloadAll, StartupBannerOnly;
         internal bool DemandHigh = true, DeferredClose = true, ReuseRtSizes = true, SkipEmpty = true, TightVram;
@@ -45,6 +46,10 @@ namespace Seaglass
             Traffic = startup.Contains("traffic=on");
             Police = startup.Contains("police=on");
             Options = File.Exists(Preset) ? Profile.Read(Preset) : Profile.Suggested(gpu);
+            // Previous versions wrote settings.ini only on Play. Honor a newer saved preset on upgrade.
+            if (startup.Contains("picture_sync=on") || !File.Exists(Preset) || File.GetLastWriteTimeUtc(Settings) >= File.GetLastWriteTimeUtc(Preset))
+                RefreshPicture();
+            else loadedPicture = null;
             string file = Path.Combine(Root, "paths.txt");
             if (!File.Exists(file) || new FileInfo(file).Length > 65536) return;
             var rows = File.ReadAllLines(file);
@@ -52,11 +57,21 @@ namespace Seaglass
                 Engine = rows[0];
                 Game = rows[1];
                 // Migrate only the previous managed target. Keep custom installations as selected.
-                foreach (var old in new[] { "Fast077-v1", "Fast081-v1" }) {
+                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1" }) {
                     var previous = Path.Combine(Root, old, "renderer", "vodka.exe");
                     if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
                 }
             }
+        }
+        internal void RefreshPicture()
+        {
+            if (File.Exists(Settings)) Options.ReadPicture(File.ReadAllText(Settings));
+            loadedPicture = Profile.Parse(Options.Serialize());
+        }
+        internal void SelectPreset(Profile profile)
+        {
+            Options = profile;
+            loadedPicture = null;
         }
         internal static void Write(string file, string contents)
         {
@@ -70,9 +85,11 @@ namespace Seaglass
         {
             if ((Engine + Game).IndexOfAny(new[]{'\n','\r'}) >= 0)
                 throw new InvalidDataException("A path contains a line break.");
+            Options.Check();
+            InstallSettings();
             Write(Path.Combine(Root, "paths.txt"), Engine + "\n" + Game + "\n");
             Write(Preset, Options.Serialize());
-            Write(StartupFile, "preload_all=" + (PreloadAll ? "on" : "off") +
+            Write(StartupFile, "picture_sync=on\npreload_all=" + (PreloadAll ? "on" : "off") +
                 "\nstartup_banner_only=" + (StartupBannerOnly ? "on" : "off") +
                 "\ndemand_high=" + (DemandHigh ? "on" : "off") +
                 "\ndefer_close=" + (DeferredClose ? "on" : "off") +
@@ -85,9 +102,10 @@ namespace Seaglass
         internal void InstallSettings()
         {
             var old = File.Exists(Settings) ? File.ReadAllText(Settings) : "";
-            string next = Options.Picture(old);
+            string next = Options.Picture(old, old.Length == 0 ? null : loadedPicture);
             if (old.Length > 0 && next != old) Write(Settings + ".previous", old);
             if (next != old) Write(Settings, next);
+            loadedPicture = Profile.Parse(Options.Serialize());
             Directory.CreateDirectory(Cache);
         }
         static void Required(string folder, params string[] names)
@@ -110,7 +128,7 @@ namespace Seaglass
                 throw new FileNotFoundException("Cannot find the selected " + label + " executable.");
             return full;
         }
-        internal string InstallerRoot { get { return Path.Combine(Root, "Fast083-v1"); } }
+        internal string InstallerRoot { get { return Path.Combine(Root, "Fast085-v1"); } }
         internal string Managed { get { return Path.Combine(InstallerRoot,"renderer","vodka.exe"); } }
         internal bool Automatic { get { return Engine == "" || String.Equals(Engine,Managed,StringComparison.OrdinalIgnoreCase); } }
         internal string GameIn(string directory)
@@ -172,8 +190,14 @@ namespace Seaglass
             env["LARP_MNK_BINDINGS"] = Path.Combine(Data, "bindings.ini");
             env["LARP_RESOLUTION"] = p["resolution"];
             env["LARP_RT"] = "hardware";
-            // Shader preparation and play must see the same material shader.
-            if (Automatic) env["LARP_RR_RAW"] = p.BeerRR ? "1" : "0";
+            if (Automatic) {
+                env["LARP_DSTORAGE_STORE_ZLIB"] = "0";
+                env["LARP_DSTORAGE_ZLIB_RECLAIM"] = "1";
+                env["LARP_ANISO_16"] = "1";
+                env["LARP_RR_WATER"] = "1";
+                // Preparation and play must use the same material shader.
+                env["LARP_RR_RAW"] = p.BeerRR ? "1" : "0";
+            }
             if (p.BeerRR) {
                 // Both are launch-only while Beer RR is active. A live switch
                 // would send raw reflection data to the regular upscaler.

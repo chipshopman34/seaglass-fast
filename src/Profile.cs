@@ -24,13 +24,13 @@ namespace Seaglass
     {
         internal static readonly Field[] Fields = {
             new Field("console", "Console profile", "series-x|series-s"),
-            new Field("resolution", "Resolution", "2560x1440|1920x1080|3840x2160|3440x1440|1280x720|2560x1600|1920x1200"),
-            new Field("frame_rate", "FPS limit", "60|30|40|50|120|144|240|uncapped"),
+            new Field("resolution", "Resolution", "2560x1440|1920x1080|3840x2160|3440x1440|1280x720|2560x1600|1920x1200|5120x2160|5120x1440|3840x2400|3840x1600|3840x1080|2880x1920|2880x1800|2560x1080|2160x1440|1680x1050|1664x936|1600x1200|1600x900|1440x1080|1440x900|1280x960|1280x800"),
+            new Field("frame_rate", "FPS limit", "60|20|30|40|50|120|144|240|uncapped"),
             new Field("display_mode", "Window", "borderless|windowed"),
             new Field("texture_detail", "Textures", "full|1 level down|2 levels down"),
             new Field("upscaler", "Upscaler", "dlss|fsr|xess|off"),
-            new Field("upscaler_mode", "Render mode", "native|quality|balanced|performance|ultra performance"),
-            new Field("upscaler_sharpener", "Sharpening filter", "rcas|cas"),
+            new Field("upscaler_mode", "Render mode", "native|ultra quality|quality|balanced|performance|ultra performance"),
+            new Field("upscaler_sharpener", "Sharpening filter", "rcas|cas|nis"),
             new Field("upscaler_sharpening", "Sharpening", "0.4|off|0.1|0.2|0.3|0.5|0.6|0.7|0.8|0.9|1"),
             new Field("ray_reconstruction", "Ray reconstruction", "off|on|beer rr"),
             new Field("frame_generation", "Frame generation", "off|2x|3x|4x"),
@@ -42,10 +42,10 @@ namespace Seaglass
             new Field("depth_of_field", "Depth of field", "off|on"),
             new Field("heat_haze", "Heat haze", "off|on"),
             new Field("aim_vignette", "Aim vignette", "off|on"),
-            new Field("draw_scale", "Draw distance", "100%|50%|70%|80%|90%|125%|150%"),
+            new Field("draw_scale", "Draw distance", "100%|20%|30%|40%|50%|60%|70%|80%|90%|125%|150%"),
             new Field("workers", "Render workers", "6|5|8"),
             new Field("policy", "Scheduling", "workers|adaptive"),
-            new Field("pacing", "40 / 60 FPS pacing", "on|off"),
+            new Field("pacing", "40 / 60 FPS pacing fallback", "on|off"),
             new Field("bindings", "Binding plan", "on|off"),
             new Field("frame_warp", "Reflex 2 Frame Warp", "off|on"),
             new Field("neural_rendering", "Neural rendering", "off|on")
@@ -111,49 +111,87 @@ namespace Seaglass
             if (new FileInfo(file).Length > 16384) throw new InvalidDataException("Profile is too large.");
             return Parse(File.ReadAllText(file));
         }
-        // Keep runtime-specific options and non-picture sections, including controls.
-        internal string Picture(string previous)
+        // F10 writes settings.ini directly. Read recognized picture options
+        // into the editor and launch plan without importing session flags.
+        internal void ReadPicture(string contents)
         {
+            bool picture = true, raw = BeerRR, currentRawKey = false;
+            using (var input = new StringReader(contents)) {
+                string line;
+                while ((line = input.ReadLine()) != null) {
+                    var name = line.Trim();
+                    if (name.StartsWith("[")) {
+                        picture = String.Equals(name, "[picture]", StringComparison.OrdinalIgnoreCase);
+                        continue;
+                    }
+                    if (!picture) continue;
+                    var pair = name.Split(';','#')[0].Split('=');
+                    if (pair.Length != 2) continue;
+                    var key = pair[0].Trim().ToLowerInvariant();
+                    var value = pair[1].Trim().ToLowerInvariant();
+                    if (key == "raw_reflections" || key == "rr_raw") {
+                        if (key == "raw_reflections") currentRawKey = true;
+                        else if (currentRawKey) continue;
+                        raw = value == "on" || value == "1" || value == "true";
+                        continue;
+                    }
+                    var field = Fields.FirstOrDefault(f => f.Key == key);
+                    if (field != null && !Session.Contains(key) && field.Choices.Contains(value))
+                        this[key] = value;
+                }
+            }
+            if (this["ray_reconstruction"] != "off")
+                this["ray_reconstruction"] = raw ? "beer rr" : "on";
+        }
+        internal bool BeerRR { get { return this["ray_reconstruction"] == "beer rr"; } }
+        // A preset replaces the picture fields as a set. An ordinary edit
+        // changes only the chosen fields, preserving other F10 selections.
+        internal string Picture(string previous, Profile baseline = null)
+        {
+            // Rewrite the old rr_raw switch even on the first launch after upgrading.
+            bool migrate = previous.IndexOf("rr_raw", StringComparison.OrdinalIgnoreCase) >= 0;
+            var edits = Fields.Where(f => !Session.Contains(f.Key) &&
+                (baseline == null || this[f.Key] != baseline[f.Key] || (migrate && f.Key == "ray_reconstruction"))).ToArray();
+            if (edits.Length == 0) return previous;
             var output = new StringBuilder();
-            bool picture = false, found = false, panelScale = false;
+            bool picture = true, found = false, panelScale = baseline != null;
             using (var input = new StringReader(previous)) {
                 string line;
                 while ((line = input.ReadLine()) != null) {
                     var name = line.Trim();
                     if (name.StartsWith("[")) {
-                        if (picture && !panelScale) output.AppendLine("panel_scale = 75%");
+                        if (found && picture && !panelScale) output.AppendLine("panel_scale = 75%");
                         picture = String.Equals(name, "[picture]", StringComparison.OrdinalIgnoreCase);
                         if (picture) {
                             if (found) throw new InvalidDataException("Duplicate picture section in local settings.");
                             found = true;
-                            WriteSection(output);
+                            WriteSection(output, edits);
                             continue;
                         }
                     }
                     if (picture) {
                         var key = name.Split('=')[0].Trim().ToLowerInvariant();
                         if (key == "panel_scale") panelScale = true;
-                        if (key == "rr_raw" || (data.ContainsKey(key) && !Session.Contains(key))) continue;
+                        if (edits.Any(f => f.Key == key || ((key == "raw_reflections" || key == "rr_raw") && f.Key == "ray_reconstruction"))) continue;
                     }
                     output.AppendLine(line);
                 }
             }
-            if (!found) WriteSection(output);
+            if (!found) WriteSection(output, edits);
             // The compact F9 default is set once. Preserve all later in-game size edits.
             if ((!found || picture) && !panelScale) output.AppendLine("panel_scale = 75%");
             return output.ToString();
         }
-        void WriteSection(StringBuilder output)
+        void WriteSection(StringBuilder output, IEnumerable<Field> edits)
         {
             output.AppendLine("[picture]");
-            foreach (var field in Fields.Where(f => !Session.Contains(f.Key))) {
+            foreach (var field in edits) {
                 if (field.Key == "ray_reconstruction") {
                     output.AppendLine("ray_reconstruction = " + (BeerRR ? "on" : this[field.Key]));
-                    if (BeerRR) output.AppendLine("rr_raw = on");
+                    if (BeerRR) output.AppendLine("raw_reflections = on");
                 } else output.AppendLine(field.Key + " = " + this[field.Key]);
             }
         }
-        internal bool BeerRR { get { return this["ray_reconstruction"] == "beer rr"; } }
         internal void CheckReflections(bool managed, Gpu gpu)
         {
             if (!BeerRR) return;

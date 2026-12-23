@@ -12,7 +12,7 @@ namespace Seaglass
 {
     internal static class Bootstrap
     {
-        internal const string Version = "seaglass-fast-083-v1";
+        internal const string Version = "seaglass-fast-085-v1";
         internal static readonly string[] Parts = {
             "Setup.ps1", "Source.ps1", "Toolchain.ps1", "Assemble.ps1", "ApplyDelta.ps1", "Shadows.ps1", "seaglass.patch"
         };

@@ -14,14 +14,24 @@ $skip = @([regex]::Matches($rules,'"[0-9a-f]{16}\.(?:mesh|pixel|vertex|compute)"
 $files = @(Get-ChildItem -LiteralPath $generated -File | Where-Object {
     $_.BaseName -notin $skip -and $_.Name -cmatch '^[0-9a-f]{16}\.(?:mesh|pixel|vertex|compute)\.(?:dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
 })
-if ($files.Count -ne 182) { throw "Expected 182 primary shader pack files. Got $($files.Count)." }
-# Only the primary pack belongs here. The optional NVIDIA variant is copied separately.
+if ($files.Count -ne 183) { throw "Expected 183 primary shader pack files. Got $($files.Count)." }
+# Only the primary pack belongs here. The NVIDIA fallback is copied separately.
 $compiled = @($files | Where-Object { $_.Extension -eq '.dxil' -and $_.Length -gt 0 })
-if ($compiled.Count -ne 96 -or 'b1eb5db361c10621.compute.dxil' -notin $compiled.Name) {
-    throw 'The shader pack must include all 96 main shaders, including the corrected local-light shader.'
+if ($compiled.Count -ne 97 -or
+    'b1eb5db361c10621.compute.dxil' -notin $compiled.Name -or
+    'd4f7cbbbf181e452.pixel.dxil' -notin $compiled.Name -or
+    '191ecaed66eea3b1.compute.dxil' -notin $compiled.Name) {
+    throw 'The shader pack must include all 97 main shaders, including the local-light, bridge and structured shadow shaders.'
+}
+# Build both shadow paths locally. The renderer selects the guarded path
+# on affected NVIDIA cards when DXC output differs from the upstream build.
+$fallback = Get-Item -LiteralPath (Join-Path $generated $od)
+if ($fallback.PSIsContainer -or !$fallback.Length -or
+    (Get-FileHash -LiteralPath $fallback.FullName).Hash -eq (Get-FileHash -LiteralPath (Join-Path $generated $fallback.Name)).Hash) {
+    throw 'The shader pack requires a distinct NVIDIA shadow fallback.'
 }
 foreach ($f in $files) { [IO.File]::Copy($f.FullName,(Join-Path $pack $f.Name)) }
-[IO.File]::Copy((Join-Path $generated $od),(Join-Path $pack $od))
+[IO.File]::Copy($fallback.FullName,(Join-Path $pack $od))
 Write-Host 'Building the 15 Seaglass Fast shadow overrides...'
 & "$PSScriptRoot\Shadows.ps1" -SourceRoot $SourceRoot -Pack $pack -Dxc $Dxc
 foreach ($file in 'README.md','CHANGELOG.md','LICENSE') {

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The normal check is local only. Return one pair of paths on success.
+# The normal check is local only. Return the tools and the verified Rust target.
 [CmdletBinding()]
 param([switch]$OfferInstall)
 Set-StrictMode -Version Latest
@@ -114,4 +114,4 @@ if (!$cargo) {
     $cargo = Find-SeaglassCargo $rustup
     if (!$cargo) { throw $rustHelp }
 }
-[pscustomobject]@{ Cargo = $cargo; Dxc = $dxc }
+[pscustomobject]@{ Cargo = $cargo; Dxc = $dxc; RustTarget = $target }

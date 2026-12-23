@@ -1,8 +1,10 @@
-# Seaglass Fast 0.8.3
+# Seaglass Fast 0.8.5
 
 Seaglass Fast is a Windows launcher and custom renderer focused on smooth frame pacing at native 1440p. **F9** shows performance. **F10** opens in-game graphics settings.
 
-[Download the Windows launcher](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.8.3/Seaglass-Fast-Testers.zip) · [Release notes](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.8.3) · [Credits](NOTICE.md)
+[Download the Windows launcher](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.8.5/Seaglass-Fast-Testers.zip) · [Release notes](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.8.5) · [Credits](NOTICE.md)
+
+[Changes since 0.8.3](CHANGELOG.md) include a two-worker limit for background pipeline compilation during gameplay, updated texture streaming and fixes for bright reflections and local shadows.
 
 ## Install or update
 
@@ -11,7 +13,7 @@ Seaglass Fast is a Windows launcher and custom renderer focused on smooth frame 
 3. Choose **Use Fast**, then select **Series X** or **Series S**. **Graphics** controls quality and the FPS cap. **Gameplay** has two optional switches.
 4. Press **Play** and review the prompt. Keep setup open while it compiles the renderer, obtains the graphics libraries and prepares shaders. **Prepare shaders** runs preparation without starting the game.
 
-Upgrading from public v0.8.1 keeps your saves, current profile and local cache in `%LOCALAPPDATA%\SeaglassLauncher`. The updated renderer gets its own folder. Incompatible shader entries may rebuild. If you have saves in a separate installation, use **Saved games → Import saves** and select that installation’s `saves` folder. Keep the originals until you verify your progress.
+Upgrading from public v0.8.1 or v0.8.3 keeps your saves, current profile and local cache in `%LOCALAPPDATA%\SeaglassLauncher`. The updated renderer gets its own folder. Incompatible shader entries may rebuild. If you have saves in a separate installation, use **Saved games → Import saves** and select that installation’s `saves` folder. Keep the originals until you verify your progress.
 
 You need your own authorized game installation, 64-bit Windows 10 or 11, .NET Framework 4.8, Windows PowerShell, curl, an x86-64-v3 CPU and a compatible DirectX 12 GPU. First setup needs internet, several GB of space and time to compile. It can take tens of minutes. Setup offers to install missing tools. If Windows requests a restart, reopen Seaglass and press **Play** after rebooting.
 
@@ -26,7 +28,7 @@ The two switches are independent. Both start off. Select either or both and clic
 
 Both features pause during detected missions and wanted activity. They’re experimental. The game’s signals can misclassify incidents. Traffic can still collide, and driver behavior can persist until vehicles leave the area.
 
-Use **Seaglass Fast** and single-player game build **1.0.2.1**. The first launch with either option on downloads the [VISE 0.7.1](https://github.com/letilav0/VISE/releases/tag/v0.7.1) Windows bundle from GitHub. Seaglass verifies the archive and selected files before use, then runs the [script](src/FreeRoam.luau) from a separate local folder. The menu, example scripts and input plugins are excluded. Turn both switches off to use the standard renderer without this dependency. Shader preparation and custom renderers never receive the optional script.
+Use **Seaglass Fast** and single-player game build **1.0.2.1**. The first launch with either option on downloads the [VISE 0.9.8](https://github.com/letilav0/VISE/releases/tag/v0.9.8) Windows bundle from GitHub. Seaglass verifies the archive and selected files before use, then runs the [script](src/FreeRoam.luau) from a separate local folder. The menu, example scripts and input plugins are excluded. Turn both switches off to use the standard renderer without this dependency. Shader preparation and custom renderers never receive the optional script.
 
 ## Beer RR reflections
 
@@ -40,15 +42,15 @@ On an NVIDIA RTX GPU, select **Use Fast** and open **Graphics → Image reconstr
 
 Choose **Native** to keep the selected render resolution. This option does not change your FPS limit, resolution or frame generation. Choose a preset first, then set the reflection mode. Restart through the launcher to switch. Existing profiles keep their old setting.
 
-Beer RR targets game build **1.0.2.1**. First use may compile additional shaders. Seaglass keeps the regular preparation marker and skips a conflicting material shader replacement only for the raw mode. No files need to be moved. Low GPU memory, unavailable driver features or an unsupported game build can prevent activation. If you see shimmer, dark chrome or a drop in FPS, switch to Standard or Off and restart.
+Beer RR targets game build **1.0.2.1**. The first launch can compile additional shaders. For glass, water and reflective surfaces, the renderer uses extra information where the scene provides it. If you see shimmer, dark chrome or a drop in FPS, switch to Standard or Off and restart. In the F10 menu, look for **Raw reflections**.
 
-To check the effect during play, open **F10 → Image quality → Beer RR**. The status shows when a raw frame is confirmed. DLSS and Ray Reconstruction stay locked together for that session.
+### 4K output with DLSS Quality
 
-Seaglass can also pass reflection distance, water and glass details to DLSS when the renderer finds a matching camera and scene depth for that frame. If the match is missing, it skips the extra input. **Raw reflections confirmed** means the raw shaders ran with Ray Reconstruction. **Reflection distance verified by GPU** means the GPU also confirmed the distance data for a recent frame. The available details vary by scene and driver.
+For 4K output from approximately 1440p on a compatible RTX card, choose **Resolution → 3840 × 2160**, **Upscaler → DLSS** and **Render mode → Quality**. For the optional reflection setup, select **Beer RR** and turn **Frame generation** off. Native 1440p remains available. A 1440p monitor still displays 1440p. Rendering a larger output can cost extra GPU time and memory.
 
 ## Renderer changes
 
-Seaglass uses [VODKA 0.8.1](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b) by skuza and contributors as its base. See the [renderer patch](engine/seaglass.patch), [15 shadow shader variants](engine/Shadows.ps1) and [full credits](NOTICE.md).
+Seaglass uses [VODKA 0.9.1](https://git.vodka.build/skuza/vodka/src/commit/b97d1a94dc5a3dd8f063efb51b03c734fbf9af59) by skuza and contributors as its base. See the [renderer patch](engine/seaglass.patch), [15 shadow shader variants](engine/Shadows.ps1) and [full credits](NOTICE.md).
 
 - The renderer batches CPU work, reuses resource tables and recycles queue storage as the GPU finishes work.
 - When system RAM runs low, background workers release cached decompressed data. In-flight reads keep their buffers. Disk activity can increase while memory stays low.
@@ -70,7 +72,7 @@ The **Play** page has two optional settings. Both start off and stay on this PC 
 - **Preload all known pipelines** runs full shader and pipeline preparation before the first launch for the selected console. It reuses compatible cache entries. Each time the game starts, the renderer also loads the pipeline combinations recorded on this PC. This takes longer and uses more RAM. If you see low memory warnings, leave it off. The renderer can defer work under memory pressure, and new scenes can still introduce new combinations.
 - **Show pipeline progress only at startup** hides the loading banner during gameplay. It leaves the amount of work and memory warnings unchanged.
 
-Click **Play** to save and launch. To run just the offline pass, select **Prepare shaders**. A successful full pass also covers balanced preparation for that console. Changing the GPU, driver, renderer or game executable can require a new pass. Keep the existing cache. For a manually selected renderer, full preload requires support for the 0.8.1 preparation command and output.
+Click **Play** to save and launch. To run just the offline pass, select **Prepare shaders**. A successful full pass also covers balanced preparation for that console. Changing the GPU, driver, renderer or game executable can require a new pass. Keep the existing cache. For a manually selected renderer, full preload requires support for the 0.9.1 preparation command and output.
 
 ## Graphics
 
@@ -88,7 +90,7 @@ The FPS limit is a setting. Actual performance depends on your hardware, rendere
 
 The launcher's own state lives in `%LOCALAPPDATA%\SeaglassLauncher`. Paths stay in `paths.txt`. Only the settings in a `.sgprofile` are shared by **Export profile**. An import changes the editor until you save or play.
 
-- Graphics selections in the launcher take precedence on the next launch. Other settings in the local INI are preserved. A changed INI is backed up as `settings.ini.previous`.
+- The launcher reads in-game picture settings when it opens. Save or play to apply your changes. Other settings in the local INI are preserved. A changed INI is backed up as `settings.ini.previous`.
 - **Saved games** works with the launcher's own save folder. Use **Import saves** to copy a trusted, compatible save tree from another installation. The existing tree is moved aside before replacement and kept for recovery. To switch back, import the previous folder.
 - Save transfers accept only the supported account, slot and version layout on a local drive. They reject linked files, junctions, overlapping locations, malformed trees and oversized backups. Limits are 512 MiB and 4,096 entries. Structural checks cannot verify in-game progress.
 - The first run prepares shaders locally. The launcher does not import compiled caches from other machines. An external renderer may also maintain its own logs and files.
@@ -96,9 +98,9 @@ The launcher's own state lives in `%LOCALAPPDATA%\SeaglassLauncher`. Paths stay 
 ## What setup does
 
 - Seaglass checks for Microsoft Visual Studio 2022 C++ Build Tools, a Windows SDK with DXC and the Rustup toolchain `1.98.1-x86_64-pc-windows-msvc`. On computers without WinGet, use Visual Studio Installer with the Desktop development with C++ workload and [Rustup](https://rustup.rs/). Install that toolchain with rustfmt and Clippy.
-- Setup downloads VODKA 0.8.1 source at the revision in [Source.ps1](engine/Source.ps1) and checks the archive digest. It verifies the source patch and original and resulting file identifiers, then builds the modified renderer with locked Cargo dependencies. It compiles the replacement shader pack locally, including 15 Fast shadow variants. The compiler and CPU target can affect the output. This release uses x86-64-v3 for compatibility.
+- Setup downloads VODKA 0.9.1 source from git.vodka.build at the revision in [Source.ps1](engine/Source.ps1) and checks the archive digest. It verifies the source patch and original and resulting file identifiers, then builds the modified renderer with locked Cargo dependencies. It compiles the replacement shader pack locally, including 15 Fast shadow variants. The compiler and CPU target can affect the output. This release uses x86-64-v3 for compatibility.
 - The checked upstream runtime installer downloads Direct3D 12 Agility SDK, SDL3, DLSS, Streamline including Reflex, Ray Reconstruction, FSR and XeSS files from their publishers. Their own license terms apply. These downloads are separate from the ZIP. No game files, compiled renderer, game caches, mod menus or vendor DLLs are bundled.
-- The managed installation lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast083-v1\renderer`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
+- The managed installation lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast085-v1\renderer`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
 - To use a different compatible renderer, select **Browse** next to Renderer. Choose only trusted files. **Use Fast** returns to the managed installation. The Gameplay switches are inactive with custom renderers. External installations may load their own components.
 
 ## Build from source
@@ -120,7 +122,7 @@ The optional Luau tests use a mock game, including independent Traffic and Polic
 .\tests\TestGameplay.ps1 -Luau C:\Tools\Luau\luau.exe
 ~~~
 
-For the offline installation test, set the environment variable `SEAGLASS_TEST_VISE_ZIP` to the official VISE 0.7.1 Windows runner ZIP before running the build with `-Test`. The tests verify the archive, simulate all four switch combinations and check that a second launch can reuse the runtime. They do not execute the game or downloaded components.
+For the offline installation test, set the environment variable `SEAGLASS_TEST_VISE_ZIP` to the official VISE 0.9.8 Windows runner ZIP before running the build with `-Test`. The tests verify the archive, simulate all four switch combinations and check that a second launch can reuse the runtime. They do not execute the game or downloaded components.
 
 ## License
 

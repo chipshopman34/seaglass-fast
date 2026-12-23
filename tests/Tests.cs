@@ -53,7 +53,7 @@ namespace Seaglass
             Expect(native["upscaler_mode"] == "native" && native["frame_rate"] == "120" && native["frame_generation"] == "off","fast");
             var doubled = Profile.Fast(true);
             Expect(doubled["frame_rate"] == "144" && doubled["frame_generation"] == "2x","2x preset");
-            foreach (string limit in new[]{"30","40","50","60","120","144","240","uncapped"}) {
+            foreach (string limit in new[]{"20","30","40","50","60","120","144","240","uncapped"}) {
                 native["frame_rate"] = limit;
                 Expect(Profile.Parse(native.Serialize()).Serialize() == native.Serialize(),"profile " + limit);
             }
@@ -74,6 +74,41 @@ namespace Seaglass
                 inherited == native.Picture(inherited), "upgrade F9 size only in picture section");
             Reject(()=> native.Picture("[picture]\n[picture]\n"),"duplicate picture group");
         }
+        static void CheckPictureSync(string root)
+        {
+            var gpu = new Gpu("GeForce RTX 5080",16,false);
+            var state = new Session(Path.Combine(root,"Picture sync"));
+            string legacy = "[picture]\nray_reconstruction = on\nrr_raw = on\nupscaler = dlss\n" +
+                "resolution = 3840x2160\nupscaler_mode = quality\npanel_scale = 90%\n" +
+                "frame_pacing = off\nfull_reflections = on\n[controls]\nframe_rate = my binding\n";
+            Session.Write(state.Settings, legacy);
+            state.Load(gpu);
+            Expect(state.Options.BeerRR && state.Options["resolution"] == "3840x2160" &&
+                state.Options["upscaler_mode"] == "quality", "old raw mode and 4K DLSS Quality");
+            state.Save();
+            var saved = File.ReadAllText(state.Settings);
+            Expect(saved.Contains("raw_reflections = on") && !saved.Contains("rr_raw") &&
+                File.ReadAllText(state.Settings+".previous") == legacy, "migrate legacy key and keep backup");
+            var f10 = saved.Replace("raw_reflections = on", "raw_reflections = off")
+                .Replace("upscaler_mode = quality", "upscaler_mode = ultra quality");
+            Session.Write(state.Settings,f10);
+            state.RefreshPicture();
+            Expect(state.Options["ray_reconstruction"] == "on" && state.Options["upscaler_mode"] == "ultra quality",
+                "F10 changes update the editor after play");
+            state.Save();
+            Expect(File.ReadAllText(state.Settings) == f10, "unchanged picture preserved");
+            state.Options["frame_rate"] = "120";
+            state.Save();
+            var edited = File.ReadAllText(state.Settings);
+            Expect(edited.Contains("frame_rate = 120") && edited.Contains("frame_rate = my binding") &&
+                edited.Contains("panel_scale = 90%") && edited.Contains("frame_pacing = off") &&
+                edited.Contains("full_reflections = on"), "single edit preserves F10 options and controls");
+            state.SelectPreset(Profile.Fast(false));
+            state.Save();
+            state.Load(gpu);
+            Expect(state.Options["resolution"] == "2560x1440" && state.Options["upscaler_mode"] == "native" &&
+                File.ReadAllText(state.Settings).Contains("full_reflections = on"), "preset restores managed fields only");
+        }
         static void CheckPlans(string root)
         {
             string bin = Path.Combine(root,"Local renderer");
@@ -92,7 +127,7 @@ namespace Seaglass
             Fixture(rrBin, "vodka.exe", "SDL3.dll", @"D3D12\D3D12Core.dll", @"dlss\nvngx_dlss.dll", @"streamline\sl.interposer.dll");
             var rtx = new Gpu("GeForce RTX 5080",16,false);
             var p = rr.Options;
-            Expect(!p.BeerRR && !p.Picture("").Contains("rr_raw") && rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "0", "normal renderer stays stock");
+            Expect(!p.BeerRR && !p.Picture("").Contains("raw_reflections") && rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "0", "normal renderer stays stock");
             p["ray_reconstruction"] = "beer rr";
             p.CheckReflections(true,rtx);
             Reject(()=>p.CheckReflections(true, new Gpu("Radeon RX 7600 XT",16,false)), "RTX only");
@@ -100,14 +135,17 @@ namespace Seaglass
             Reject(()=>rr.Plan(false), "missing RR DLL");
             Fixture(rrBin,@"dlss\nvngx_dlssd.dll");
             var picture = p.Picture("[picture]\nrr_raw = off\n[controls]\nmode = auto\n");
-            Expect(picture.Contains("ray_reconstruction = on") && picture.Contains("rr_raw = on") &&
-                !picture.Contains("rr_raw = off") && picture.Contains("mode = auto"), "picture maps raw correctly");
+            Expect(picture.Contains("ray_reconstruction = on") && picture.Contains("raw_reflections = on") &&
+                !picture.Contains("rr_raw") && picture.Contains("mode = auto"), "picture maps raw correctly");
             Expect(Profile.Parse(p.Serialize()).BeerRR,"Beer RR profile roundtrip");
             Expect(rr.Plan(true).EnvironmentVariables["LARP_RR_RAW"] == "1" &&
                 rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "1", "same shader selection in preparation and play");
             var beer = rr.Plan(false).EnvironmentVariables;
             Expect(beer["LARP_UPSCALER"] == "dlss" && beer["LARP_RR"] == "1", "lock the RR pair together during gameplay");
-            Expect(a.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == null, "leave a custom renderer untouched");
+            Expect(beer["LARP_DSTORAGE_STORE_ZLIB"] == "0" && beer["LARP_DSTORAGE_ZLIB_RECLAIM"] == "1" &&
+                beer["LARP_ANISO_16"] == "1" && beer["LARP_RR_WATER"] == "1", "managed graphics and storage options");
+            Expect(a.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == null &&
+                a.Plan(false).EnvironmentVariables["LARP_RR_WATER"] == null, "leave a custom renderer untouched");
             Expect(p["upscaler_mode"] == "native" && p["frame_generation"] == "off", "Beer leaves render mode and FG alone");
             p["upscaler"] = "fsr";
             Reject(()=>p.Check(),"raw requires DLSS");
@@ -116,10 +154,10 @@ namespace Seaglass
             Reject(()=>rr.Plan(false), "no raw switch on custom renderer");
             rr.Engine = rr.Managed;
             p["ray_reconstruction"] = "on";
-            Expect(!p.BeerRR && !p.Picture(picture).Contains("rr_raw") && p.Picture(picture).Contains("ray_reconstruction = on") &&
+            Expect(!p.BeerRR && !p.Picture(picture).Contains("raw_reflections") && p.Picture(picture).Contains("ray_reconstruction = on") &&
                 rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "0" && rr.Plan(false).EnvironmentVariables["LARP_RR"] == null,"standard RR restores material shader");
             p["ray_reconstruction"] = "off";
-            Expect(p.Picture(picture).Contains("ray_reconstruction = off") && !p.Picture(picture).Contains("rr_raw"), "disable all RR");
+            Expect(p.Picture(picture).Contains("ray_reconstruction = off") && !p.Picture(picture).Contains("raw_reflections"), "disable all RR");
             foreach (var console in new[]{"series-x","series-s"}) {
                 a.Options["console"] = console;
                 var launch = a.Plan(false);
@@ -232,7 +270,7 @@ namespace Seaglass
                 state.Engine = state.Managed;
                 if (choice == 1) {
                     Reject(()=>Gameplay.Configure(state,play,()=>new byte[8]),"short runtime download");
-                    Reject(()=>Gameplay.Configure(state,play,()=>new byte[6509257]),"wrong runtime checksum");
+                    Reject(()=>Gameplay.Configure(state,play,()=>new byte[17525573]),"wrong runtime checksum");
                     Expect(play.FileName == state.Managed && !File.Exists(Path.Combine(state.GameplayFolder,"xinput1_4.dll")),"invalid archive never staged");
                 }
                 if (!String.IsNullOrEmpty(archive)) {
@@ -280,12 +318,16 @@ namespace Seaglass
             state.Save();
             state.Load(gpu);
             Expect(state.Automatic && state.Game == expectedGame && state.Managed == Path.Combine(home,
-                "Fast083-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
+                "Fast085-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
             state.Engine = Path.Combine(home, "Fast081-v1", "renderer", "vodka.exe");
             state.Save();
             state.Load(gpu);
             Expect(state.Automatic && state.Game == expectedGame, "prior managed installation stays separate");
-            string custom = Path.Combine(root, "external", "Fast077-v1", "renderer", "vodka.exe");
+            state.Engine = Path.Combine(home, "Fast083-v1", "renderer", "vodka.exe");
+            state.Save();
+            state.Load(gpu);
+            Expect(state.Automatic && state.Game == expectedGame, "upgrade from public 0.8.3");
+            string custom = Path.Combine(root, "external", "Fast083-v1", "renderer", "vodka.exe");
             state.Engine = custom;
             state.Save();
             state.Load(gpu);
@@ -409,6 +451,7 @@ namespace Seaglass
             Directory.CreateDirectory(root);
             try {
                 CheckProfiles(root);
+                CheckPictureSync(root);
                 CheckPlans(root);
                 CheckBootstrap(root);
                 CheckGameplay(root);
