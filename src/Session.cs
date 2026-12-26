@@ -16,7 +16,8 @@ namespace Seaglass
         Profile loadedPicture;
         // Local startup preferences survive preset changes without altering shared profiles.
         internal bool PreloadAll, StartupBannerOnly;
-        internal bool DemandHigh = true, DeferredClose = true, ReuseRtSizes = true, SkipEmpty = true, TightVram;
+        internal bool DemandHigh = true, DeferredClose = true, ReuseRtSizes = true, SkipEmpty = true, TightVram, ExtendedQueue;
+        internal bool LampStability = true, ProtectShadows = true, SmoothLamps = true, SeparateHud, RrPresetE;
         internal bool Traffic, Police;
         internal bool FreeRoam { get { return Automatic && (Traffic || Police); } }
         internal string GameplayFolder { get { return Path.Combine(InstallerRoot,"FreeRoam"); } }
@@ -36,6 +37,11 @@ namespace Seaglass
         {
             var startup = File.Exists(StartupFile) && new FileInfo(StartupFile).Length < 4096
                 ? File.ReadAllLines(StartupFile) : new string[0];
+            LampStability = !startup.Contains("lamp_stability=off");
+            RrPresetE = startup.Contains("rr_preset_e=on");
+            SmoothLamps = !startup.Contains("smooth_lamps=off");
+            SeparateHud = startup.Contains("separate_hud=on");
+            ProtectShadows = !startup.Contains("protect_shadows=off");
             PreloadAll = startup.Contains("preload_all=on");
             StartupBannerOnly = startup.Contains("startup_banner_only=on");
             DemandHigh = !startup.Contains("demand_high=off");
@@ -43,6 +49,7 @@ namespace Seaglass
             ReuseRtSizes = !startup.Contains("reuse_rt_sizes=off");
             SkipEmpty = !startup.Contains("skip_empty=off");
             TightVram = startup.Contains("tight_vram=on");
+            ExtendedQueue = startup.Contains("extended_queue=on");
             Traffic = startup.Contains("traffic=on");
             Police = startup.Contains("police=on");
             Options = File.Exists(Preset) ? Profile.Read(Preset) : Profile.Suggested(gpu);
@@ -57,7 +64,7 @@ namespace Seaglass
                 Engine = rows[0];
                 Game = rows[1];
                 // Migrate only the previous managed target. Keep custom installations as selected.
-                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1" }) {
+                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1" }) {
                     var previous = Path.Combine(Root, old, "renderer", "vodka.exe");
                     if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
                 }
@@ -97,7 +104,13 @@ namespace Seaglass
                 "\nskip_empty=" + (SkipEmpty ? "on" : "off") +
                 "\ntraffic=" + (Traffic ? "on" : "off") +
                 "\npolice=" + (Police ? "on" : "off") +
-                "\ntight_vram=" + (TightVram ? "on" : "off") + "\n");
+                "\ntight_vram=" + (TightVram ? "on" : "off") +
+                "\nlamp_stability=" + (LampStability ? "on" : "off") +
+                "\nrr_preset_e=" + (RrPresetE ? "on" : "off") +
+                "\nsmooth_lamps=" + (SmoothLamps ? "on" : "off") +
+                "\nseparate_hud=" + (SeparateHud ? "on" : "off") +
+                "\nprotect_shadows=" + (ProtectShadows ? "on" : "off") +
+                "\nextended_queue=" + (ExtendedQueue ? "on" : "off") + "\n");
         }
         internal void InstallSettings()
         {
@@ -128,7 +141,7 @@ namespace Seaglass
                 throw new FileNotFoundException("Cannot find the selected " + label + " executable.");
             return full;
         }
-        internal string InstallerRoot { get { return Path.Combine(Root, "Fast085-v1"); } }
+        internal string InstallerRoot { get { return Path.Combine(Root, "Fast088-v1"); } }
         internal string Managed { get { return Path.Combine(InstallerRoot,"renderer","vodka.exe"); } }
         internal bool Automatic { get { return Engine == "" || String.Equals(Engine,Managed,StringComparison.OrdinalIgnoreCase); } }
         internal string GameIn(string directory)
@@ -195,6 +208,13 @@ namespace Seaglass
                 env["LARP_DSTORAGE_ZLIB_RECLAIM"] = "1";
                 env["LARP_ANISO_16"] = "1";
                 env["LARP_RR_WATER"] = "1";
+                // Leave default values unset to preserve the renderer's cache environment.
+                if (!SmoothLamps) env["LARP_SHADOW_SMOOTHING"] = "0";
+                if (SeparateHud && nvidia) env["LARP_FG_UI_ALPHA"] = "1";
+                if (!ProtectShadows) env["LARP_LOCAL_SHADOW_ISOLATION"] = "0";
+                if (RrPresetE && p["ray_reconstruction"] != "off") env["LARP_RR_PRESET"] = "e";
+                if (p.BeerRR && !LampStability) env["LARP_DLSS_BIAS_MASK"] = "legacy";
+                env["SEAGLASS_EXTENDED_QUEUE"] = ExtendedQueue ? "1" : "0";
                 // Preparation and play must use the same material shader.
                 env["LARP_RR_RAW"] = p.BeerRR ? "1" : "0";
             }

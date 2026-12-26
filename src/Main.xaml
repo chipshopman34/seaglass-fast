@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Seaglass Fast 0.8.5" WindowStartupLocation="CenterScreen"
+        Title="Seaglass Fast 0.8.8" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display"
         Width="940" Height="706" MinWidth="780" MinHeight="530"
         Background="#F3F7F9" Foreground="#162C3C" UseLayoutRounding="True">
@@ -104,7 +104,7 @@
       <Image Width="39" Height="39" Source="{StaticResource Mark}"/>
       <TextBlock Text="Seaglass" FontSize="25" Foreground="White" VerticalAlignment="Center" FontWeight="SemiBold" Margin="9,0,0,2"/>
      </StackPanel>
-     <TextBlock Text="FAST   /   0.8.5" FontSize="11" Foreground="#75E1C5" FontWeight="SemiBold" Margin="6,0,0,18"/>
+     <TextBlock Text="FAST   /   0.8.8" FontSize="11" Foreground="#75E1C5" FontWeight="SemiBold" Margin="6,0,0,18"/>
      <StackPanel Name="Navigation">
       <Button Name="PlayTab" Style="{StaticResource Nav}" Content="Play"/>
       <Button Name="GraphicsTab" Style="{StaticResource Nav}" Content="Graphics"/>
@@ -214,6 +214,26 @@
         <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Skips setup for draws with no work. Disabled when frame generation is selected."/>
         <CheckBox Name="TightVram" Content="Manage limited GPU memory" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
         <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="For cards reporting a 10–12 GiB budget. May reduce distant detail under pressure or use more memory for depth tiles."/>
+       </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Seaglass Fast options" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock Style="{StaticResource Body}" Margin="0,5,0,3" Text="Select Use Fast on the Play page to change these settings. They apply at the next launch on this PC."/>
+        <StackPanel Name="FastOptions">
+         <CheckBox Name="LampStability" Content="Stabilize headlights with Beer RR" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+         <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Filters bright car lights to reduce shimmer. Turn this off if moving lights leave trails."/>
+         <CheckBox Name="ProtectShadows" Content="Protect local shadows" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+         <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Protects road and wall shadows when another view clears the same depth map."/>
+         <CheckBox Name="SmoothLamps" Content="Smooth lamp shadows" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+         <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Reduces grain along shadow edges when you move the camera. Turn off to restore the previous filter."/>
+         <CheckBox Name="SeparateHud" Content="Separate HUD for DLSS frame generation" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+         <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Experimental. Keeps the HUD separate on supported SDR frames. Hide F9 and F10 to try it. This leaves frame generation off until you enable it."/>
+         <CheckBox Name="RrPresetE" Content="Ray Reconstruction preset E" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+         <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Try preset E for DLSS Ray Reconstruction. Leave off to keep the default preset."/>
+         <CheckBox Name="ExtendedQueue" Content="Extended GPU queue" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+         <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Test a longer command queue if you have spare GPU memory. It can use more VRAM and increase input latency."/>
+        </StackPanel>
        </StackPanel>
       </Border>
       <StackPanel Name="Editor"/>

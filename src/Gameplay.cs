@@ -70,7 +70,7 @@ namespace Seaglass
                     !(uri.Host == "github.com" || uri.Host.EndsWith(".githubusercontent.com",StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidDataException("Unexpected script runtime download location.");
                 var request = (HttpWebRequest)WebRequest.Create(uri);
-                request.UserAgent = "Seaglass-Fast/0.8.5";
+                request.UserAgent = "Seaglass-Fast/0.8.8";
                 request.AllowAutoRedirect = false;
                 request.Timeout = request.ReadWriteTimeout = 60000;
                 using (var response = (HttpWebResponse)request.GetResponse()) {

@@ -11,8 +11,8 @@ using System.Windows.Media;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.8.5.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.8.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.8.8.0")]
 [assembly: System.Reflection.AssemblyProduct("Seaglass Fast")]
 
 namespace Seaglass
@@ -75,6 +75,12 @@ namespace Seaglass
             BindOption("ReuseRtSizes", state.ReuseRtSizes, on => state.ReuseRtSizes = on);
             BindOption("SkipEmpty", state.SkipEmpty, on => state.SkipEmpty = on);
             BindOption("TightVram", state.TightVram, on => state.TightVram = on);
+            BindOption("RrPresetE", state.RrPresetE, on => state.RrPresetE = on);
+            BindOption("LampStability", state.LampStability, on => state.LampStability = on);
+            BindOption("SmoothLamps", state.SmoothLamps, on => state.SmoothLamps = on);
+            BindOption("SeparateHud", state.SeparateHud, on => state.SeparateHud = on);
+            BindOption("ProtectShadows", state.ProtectShadows, on => state.ProtectShadows = on);
+            BindOption("ExtendedQueue", state.ExtendedQueue, on => state.ExtendedQueue = on);
             BindOption("Traffic", state.Traffic, on => state.Traffic = on);
             BindOption("Police", state.Police, on => state.Police = on);
             Bind("UseFastGameplay", () => { state.Engine = ""; ReflectEngine(); Changed(); });
@@ -239,6 +245,7 @@ namespace Seaglass
         }
         void ReflectEngine()
         {
+            Find<StackPanel>("FastOptions").IsEnabled = state.Automatic;
             if (state.Automatic) {
                 var box = Find<TextBox>("EnginePath");
                 box.Text = Bootstrap.Installed(state) ? "Seaglass Fast  /  Installed" : "Seaglass Fast  /  Automatic setup";
@@ -331,7 +338,7 @@ namespace Seaglass
             bool warm = Bootstrap.NeedsPreparation(state, device, prepare, install);
             string caption = prepare ? "Prepare shaders" : install ? "Set up and play" : "Play";
             string detail = install ?
-                "Build Seaglass Fast on this computer?\n\nSetup will download pinned VODKA 0.9.1 source from git.vodka.build, apply the included changes, compile it and fetch runtime files from their publishers. This requires internet and several GB of space. You will be asked before installing missing Microsoft or Rust tools.\n\n" :
+                "Build Seaglass Fast on this computer?\n\nSetup will download pinned VODKA 0.9.1 source from git.gtahub.st, apply the included changes, compile it and fetch runtime files from their publishers. This requires internet and several GB of space. You will be asked before installing missing Microsoft or Rust tools.\n\n" :
                 "Run this trusted renderer and its installed components?\n\n" + state.Engine + "\n\n";
             if (!prepare && state.FreeRoam) {
                 string features = state.Traffic && state.Police ? "Calmer traffic and police grace period" :
