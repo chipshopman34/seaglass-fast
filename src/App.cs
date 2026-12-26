@@ -11,8 +11,8 @@ using System.Windows.Media;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.8.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.8.8.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.8.1")]
+[assembly: System.Reflection.AssemblyFileVersion("0.8.8.1")]
 [assembly: System.Reflection.AssemblyProduct("Seaglass Fast")]
 
 namespace Seaglass

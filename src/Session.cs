@@ -64,7 +64,7 @@ namespace Seaglass
                 Engine = rows[0];
                 Game = rows[1];
                 // Migrate only the previous managed target. Keep custom installations as selected.
-                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1" }) {
+                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1", "Fast088-v1" }) {
                     var previous = Path.Combine(Root, old, "renderer", "vodka.exe");
                     if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
                 }
@@ -141,7 +141,7 @@ namespace Seaglass
                 throw new FileNotFoundException("Cannot find the selected " + label + " executable.");
             return full;
         }
-        internal string InstallerRoot { get { return Path.Combine(Root, "Fast088-v1"); } }
+        internal string InstallerRoot { get { return Path.Combine(Root, "Fast088-v2"); } }
         internal string Managed { get { return Path.Combine(InstallerRoot,"renderer","vodka.exe"); } }
         internal bool Automatic { get { return Engine == "" || String.Equals(Engine,Managed,StringComparison.OrdinalIgnoreCase); } }
         internal string GameIn(string directory)

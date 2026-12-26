@@ -1,5 +1,25 @@
 # Changelog
 
+## Seaglass Fast 0.8.8 Hotfix 1
+
+### What changed
+
+- Fixed DirectX 12 texture transitions used by Ray Reconstruction and sharpening. Mixing two ways of tracking the same textures caused graphics errors.
+- On RTX 50 series GPUs running Windows, the renderer now waits for pending uploads before it changes the memory mapping for textures and geometry.
+- If DirectX rejects a command list, the log now includes the queue, list ID and available pipeline details.
+
+### How to update
+
+1. Close the game and launcher. Download **Seaglass-Fast-Testers.zip** again and extract it to a new folder.
+2. Open **Seaglass.exe** and check that the title says **0.8.8 Hotfix 1**. Choose **Use Fast** and press **Play**.
+3. Allow setup to build the updated renderer once. Keep your existing saves, settings and cache. Setup checks the cache and may prepare missing shaders. A manually selected external renderer stays selected until you choose **Use Fast**.
+
+### Testing
+
+On an RTX 5080, the texture transition and tile mapping errors seen in the original diagnostic run cleared during testing. The final build opened the in-game phone at native 1440p with Beer RR on and frame generation off. Other DirectX validation errors remain. The original garage crash was intermittent, so this test cannot confirm that every occurrence is fixed.
+
+If you still see an exit code, include the code, GPU, driver and what you were doing. Check the last lines of the session's stderr.log and remove personal paths before sharing.
+
 ## Seaglass Fast 0.8.8
 
 This pre-release brings the lighting, streaming and launcher changes since 0.8.5 together. It includes a fix for the full-screen shimmer seen in early 0.8.8 testing with Beer RR.

@@ -372,7 +372,7 @@ namespace Seaglass
             state.Save();
             state.Load(gpu);
             Expect(state.Automatic && state.Game == expectedGame && state.Managed == Path.Combine(home,
-                "Fast088-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
+                "Fast088-v2", "renderer", "vodka.exe"), "managed update keeps saved game path");
             state.Engine = Path.Combine(home, "Fast081-v1", "renderer", "vodka.exe");
             state.Save();
             state.Load(gpu);
@@ -391,8 +391,23 @@ namespace Seaglass
                 "upgrade from public 0.8.5 keeps renderer selection and local options");
             Expect(state.LampStability && state.ProtectShadows && state.SmoothLamps &&
                 !state.SeparateHud && !state.RrPresetE && !state.ExtendedQueue, "lighting and queue upgrade defaults");
+            // Existing 0.8.8 installs must prepare the patched renderer, even with a valid old build.
+            var oldDir = Path.Combine(home, "Fast088-v1", "renderer");
+            Fixture(oldDir, "vodka.exe");
+            Session.Write(Path.Combine(oldDir,"build.txt"),"seaglass-fast-088-v1\n9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08\n");
+            foreach (var runtime in Bootstrap.Runtimes) Fixture(oldDir,runtime);
+            var priorCache = state.Cache;
+            var priorSettings = state.Settings;
+            Session.Write(Path.Combine(home, "paths.txt"), Path.Combine(oldDir, "vodka.exe")+"\n"+expectedGame+"\n");
+            state = new Session(home);
+            state.Load(gpu);
+            Expect(state.Automatic && !Bootstrap.Installed(state) && state.Game == expectedGame,
+                "0.8.8 hotfix replaces the managed renderer on next launch");
+            Expect(state.Cache == priorCache && state.Settings == priorSettings && state.PreloadAll && !state.DemandHigh,
+                "0.8.8 hotfix keeps cache, settings and startup choices");
+            Expect(File.Exists(Path.Combine(oldDir, "vodka.exe")), "previous renderer preserved");
             state.PreloadAll = false;
-            string custom = Path.Combine(root, "external", "Fast085-v1", "renderer", "vodka.exe");
+            string custom = Path.Combine(root, "external", "Fast088-v1", "renderer", "vodka.exe");
             state.Engine = custom;
             state.Save();
             state.Load(gpu);

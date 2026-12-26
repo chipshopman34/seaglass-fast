@@ -8,7 +8,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$expectedPatch = '73551e0e8d7ecf6b54acb6b4cc84d5ea5c008a4c326937c7d22a177bcdbdd314'
+$expectedPatch = 'ba5cec909c13badb3c8e026740c7d5520c5c9426ea2184d9b5602b713b97275e'
 $expectedManifest = 'd248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $lf = [char]10
@@ -158,7 +158,7 @@ while ($i -lt $end) {
     if ((Get-DeltaDigest $updated -GitBlob) -cne $resultId) { throw "Result mismatch for $relative" }
     $plan.Add($relative, @{ Target = $target; New = $new; Bytes = $updated })
 }
-if ($plan.Count -ne 118) { throw 'Incomplete source patch.' }
+if ($plan.Count -ne 119) { throw 'Incomplete source patch.' }
 
 # Do not touch the extracted tree until all preimages and results check out.
 # Publish via same-directory moves to avoid following or truncating existing links.

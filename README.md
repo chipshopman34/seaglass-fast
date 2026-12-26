@@ -1,8 +1,10 @@
-# Seaglass Fast 0.8.8
+# Seaglass Fast 0.8.8 Hotfix 1
 
 Seaglass Fast is a Windows launcher and custom renderer focused on smooth frame pacing at native 1440p. **F9** shows performance. **F10** opens in-game graphics settings.
 
 [Download the Windows launcher](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.8.8/Seaglass-Fast-Testers.zip) · [Release notes](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.8.8) · [Credits](NOTICE.md)
+
+**Already on 0.8.8?** Download the updated ZIP above. Open **0.8.8 Hotfix 1** and choose **Use Fast** to rebuild the renderer once. This addresses DirectX errors involving reflections, sharpening and memory mapping. Keep your saves and shader cache.
 
 [Changes since 0.8.5](CHANGELOG.md) include a Beer RR shimmer fix, steadier headlights, smoother lamp shadows and quicker access to finished pipelines.
 
@@ -13,7 +15,7 @@ Seaglass Fast is a Windows launcher and custom renderer focused on smooth frame 
 3. Choose **Use Fast**, then select **Series X** or **Series S**. **Graphics** controls quality and the FPS cap. **Gameplay** has two optional switches.
 4. Press **Play** and review the prompt. Keep setup open while it compiles the renderer, obtains the graphics libraries and prepares shaders. **Prepare shaders** runs preparation without starting the game.
 
-Upgrading from public v0.8.1, v0.8.3 or v0.8.5 keeps your saves, current profile and local cache in `%LOCALAPPDATA%\SeaglassLauncher`. The updated renderer gets its own folder. Incompatible shader entries may rebuild. If you have saves in a separate installation, use **Saved games → Import saves** and select that installation’s `saves` folder. Keep the originals until you verify your progress.
+Upgrading from public v0.8.1, v0.8.3, v0.8.5 or the original v0.8.8 keeps your saves, current profile and local cache in `%LOCALAPPDATA%\SeaglassLauncher`. The updated renderer gets its own folder. Incompatible shader entries may rebuild. If you have saves in a separate installation, use **Saved games → Import saves** and select that installation’s `saves` folder. Keep the originals until you verify your progress.
 
 You need your own authorized game installation, 64-bit Windows 10 or 11, .NET Framework 4.8, Windows PowerShell, curl, an x86-64-v3 CPU and a compatible DirectX 12 GPU. First setup needs internet, several GB of space and time to compile. It can take tens of minutes. Setup offers to install missing tools. If Windows requests a restart, reopen Seaglass and press **Play** after rebooting.
 
@@ -113,7 +115,7 @@ The launcher's own state lives in `%LOCALAPPDATA%\SeaglassLauncher`. Paths stay 
 - Seaglass checks for Microsoft Visual Studio 2022 C++ Build Tools, a Windows SDK with DXC and the Rustup toolchain `1.98.1-x86_64-pc-windows-msvc`. On computers without WinGet, use Visual Studio Installer with the Desktop development with C++ workload and [Rustup](https://rustup.rs/). Install that toolchain with rustfmt and Clippy.
 - Setup downloads VODKA 0.9.1 source from the VODKA Continued mirror on git.gtahub.st at the revision in [Source.ps1](engine/Source.ps1) and checks the archive digest. It verifies the source patch and original and resulting file identifiers, then builds the modified renderer with locked Cargo dependencies. It compiles the lamp filter before building the renderer and builds the shader pack locally, including 15 Fast shadow variants. The compiler and CPU target can affect the output. This release uses x86-64-v3 for compatibility.
 - The checked upstream runtime installer downloads Direct3D 12 Agility SDK, SDL3, DLSS, Streamline including Reflex, Ray Reconstruction, FSR and XeSS files from their publishers. Their own license terms apply. These downloads are separate from the ZIP. No game files, compiled renderer, game caches, mod menus or vendor DLLs are bundled.
-- The managed installation lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast088-v1\renderer`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
+- The managed installation lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast088-v2\renderer`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
 - To use a different compatible renderer, select **Browse** next to Renderer. Choose only trusted files. **Use Fast** returns to the managed installation. The Gameplay switches are inactive with custom renderers. External installations may load their own components.
 
 ## Build from source

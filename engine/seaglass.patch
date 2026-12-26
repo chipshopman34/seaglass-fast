@@ -680,10 +680,43 @@ index c9c89f07fa7d163bb4302b5e7ae79b99aed66662..631252dc3f7203ef70118f499cafa072
      if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
          return;
 diff --git a/crates/larp-gpu/src/barriers.rs b/crates/larp-gpu/src/barriers.rs
-index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177c9f0636e 100644
+index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..221a537f56e7bcf112c2441eabbc3e7801421a26 100644
 --- a/crates/larp-gpu/src/barriers.rs
 +++ b/crates/larp-gpu/src/barriers.rs
-@@ -2017,13 +2017,16 @@
+@@ -492,32 +492,6 @@
+     ]
+ }
+ 
+-/// Transitions all subresources of a `LAYOUT_SHADER_RESOURCE` texture into
+-/// `LAYOUT_UNORDERED_ACCESS` for compute writes and back to `LAYOUT_SHADER_RESOURCE`.
+-pub(crate) fn srv_to_uav_around(texture: &ID3D12Resource) -> [Texture; 2] {
+-    use windows::core::Interface;
+-    let resource = texture.as_raw();
+-    let sub = [u32::MAX, 0, 0, 0, 0, 0];
+-    [
+-        Texture {
+-            sync: [SYNC_ALL_SHADING, SYNC_COMPUTE_SHADING],
+-            access: [ACCESS_SHADER_RESOURCE, ACCESS_UNORDERED_ACCESS],
+-            layout: [LAYOUT_SHADER_RESOURCE, LAYOUT_UNORDERED_ACCESS],
+-            resource,
+-            sub,
+-            flags: 0,
+-        },
+-        Texture {
+-            sync: [SYNC_COMPUTE_SHADING, SYNC_ALL_SHADING],
+-            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+-            layout: [LAYOUT_UNORDERED_ACCESS, LAYOUT_SHADER_RESOURCE],
+-            resource,
+-            sub,
+-            flags: 0,
+-        },
+-    ]
+-}
+-
+ /// Diagnostics (the pass recorder's and the capture's copies inside a
+ /// title list): the two barriers around a copy out of the first
+ /// subresource of title texture `texture` where a command of the title's
+@@ -2017,13 +1991,16 @@
  // Adapted from Whiskey v0.1.1. Join consecutive rectangles along just
  // one axis. Flat indices (including WHOLE) need the resource shape and
  // must never be interpreted as mip ranges.
@@ -705,7 +738,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
  }
  
  fn adjacent_range(a: [u32; 6], b: [u32; 6]) -> Option<[u32; 6]> {
-@@ -2050,28 +2053,62 @@
+@@ -2050,28 +2027,62 @@
      extended.then_some(joined)
  }
  
@@ -717,8 +750,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
      if !enabled {
 -        return Cow::Borrowed(textures);
 +        return None;
-     }
--    let Some(start) = textures.windows(2).position(|w| adjacent_transition(&w[0], &w[1]).is_some()) else {
++    }
 +    textures.windows(2).position(|w| {
 +        let (a, b) = (&w[0], &w[1]);
 +        joinable_scope(a, b)
@@ -735,7 +767,8 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
 +    while let Some(joined) = runs[..keep].last().and_then(|tail| adjacent_transition(tail, &next)) {
 +        keep -= 1;
 +        next.sub = joined;
-+    }
+     }
+-    let Some(start) = textures.windows(2).position(|w| adjacent_transition(&w[0], &w[1]).is_some()) else {
 +    (keep, next)
 +}
 +
@@ -778,7 +811,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
  /// Only compact the ranges of identical finalized tuples. The original
  /// per-entry layouts and write intent have already been published by Read.
  fn record(list7: &ID3D12GraphicsCommandList7, globals: &[Global], textures: &[Texture]) {
-@@ -2081,15 +2118,23 @@
+@@ -2081,15 +2092,23 @@
      });
  }
  
@@ -804,7 +837,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
      let texture_group = |run: &[Texture]| D3D12_BARRIER_GROUP {
          Type: D3D12_BARRIER_TYPE_TEXTURE,
          NumBarriers: run.len() as u32,
-@@ -2098,7 +2143,7 @@
+@@ -2098,7 +2117,7 @@
      let mut groups = [D3D12_BARRIER_GROUP::default(); 3];
      let mut count = 0;
      if !before.is_empty() {
@@ -813,7 +846,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
          count += 1;
      }
      if !globals.is_empty() {
-@@ -2110,7 +2155,7 @@
+@@ -2110,7 +2129,7 @@
          count += 1;
      }
      if !after.is_empty() {
@@ -822,7 +855,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
          count += 1;
      }
      // Global and Texture have the native layouts. Both runs live through emit.
-@@ -2178,6 +2223,16 @@
+@@ -2178,6 +2197,16 @@
          Self { globals: globals.to_vec(), textures: textures.to_vec(), prefix: 0 }
      }
  
@@ -839,7 +872,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
      pub(crate) fn is_empty(&self) -> bool {
          self.globals.is_empty() && self.textures.is_empty()
      }
-@@ -2244,6 +2299,23 @@
+@@ -2244,6 +2273,23 @@
          self.textures.is_empty() && self.globals == [FULL]
      }
  
@@ -863,7 +896,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
      pub(crate) fn record(&self, list: &ID3D12GraphicsCommandList7) {
          if !self.is_empty() {
              record_ordered(&self.globals, &self.textures, self.prefix, |groups| {
-@@ -3063,6 +3135,28 @@
+@@ -3063,6 +3109,28 @@
          assert_eq!(transition_runs(&slices, true)[0].sub, [2, 1, 3, 3, 0, 1]);
      }
  
@@ -892,7 +925,7 @@ index f9b80f4f19e9e09f40d1cb86ede068211ab5d78d..7b4b2a4515d34b7dea1c649c23e4c177
      #[test]
      fn transition_runs_never_bridge_gaps_scopes_or_ambiguous_ranges() {
          let first = transition(0, 0);
-@@ -3439,6 +3533,21 @@
+@@ -3439,6 +3507,21 @@
          assert_eq!(batch.textures[0].layout, [0, 1]);
          assert_eq!(batch.textures[0].sub, WHOLE);
          assert!(Batch::new(&[FULL], &[]).full());
@@ -8053,8 +8086,34 @@ index 0000000000000000000000000000000000000000..9e4c00bf8a2c801223a872297ca9e16e
 +        assert_eq!(target(8 * GIB, &mem), 0);
 +    }
 +}
+diff --git a/crates/larp-gpu/src/host/wait_test_support.rs b/crates/larp-gpu/src/host/wait_test_support.rs
+index a66a69beb9c005b7573de5ccc3e036fbe1ad60dc..4b80853fa62437369a3d8208a2482dc299178a5c 100644
+--- a/crates/larp-gpu/src/host/wait_test_support.rs
++++ b/crates/larp-gpu/src/host/wait_test_support.rs
+@@ -138,7 +138,7 @@
+ }
+ 
+ // Run this exact test in separate processes with LARP_TILES_AFTER_COPIES
+-// unset (AMD default), 0 and 1. The host caches that policy on first use.
++// unset (adapter default), 0 and 1. The host caches that policy on first use.
+ #[cfg(windows)]
+ #[test]
+ #[ignore = "requires an isolated process and a hardware D3D12 adapter with tiled resources tier 2"]
+@@ -151,7 +151,11 @@
+     assert!(hardware_adapter(&desc), "requires a hardware adapter");
+     let setting = std::env::var("LARP_TILES_AFTER_COPIES").ok();
+     let ordered = match setting.as_deref().map(str::trim) {
+-        None => crate::vendor::Vendor::from(desc.VendorId) == crate::vendor::Vendor::Amd,
++        None => {
++            let policy = crate::vendor::policy();
++            crate::vendor::Vendor::from(desc.VendorId) == crate::vendor::Vendor::Amd
++                || (policy.family == crate::vendor::GpuFamily::NvidiaBlackwell && !policy.translator.wine)
++        }
+         Some("0") => false,
+         Some("1") => true,
+         _ => panic!("unset LARP_TILES_AFTER_COPIES or use 0 or 1"),
 diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
-index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c687d10610e 100644
+index 3c183206de153418caa5e766274514b1e5c00935..7c33dd1f6d845599840d6ef4537f2d18258f8203 100644
 --- a/crates/larp-gpu/src/host.rs
 +++ b/crates/larp-gpu/src/host.rs
 @@ -27,6 +27,7 @@
@@ -8291,7 +8350,20 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
  /// The host GPU, created on first use. Optional hooks can probe this.
  pub(crate) fn host() -> Option<&'static Host> {
      host_for(HostUse::Gameplay).ok()
-@@ -4591,7 +4735,11 @@
+@@ -4568,6 +4712,12 @@
+             Type: D3D12_COMMAND_LIST_TYPE_COPY,
+             ..Default::default()
+         })?;
++        if debug {
++            tracing::info!(validation = messages.is_some(), "D3D12 debug queue");
++            self::name(&queue, || "graphics".into());
++            self::name(&compute, || "compute".into());
++            self::name(&copy_queue, || "upload".into());
++        }
+         let copy_fence: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE)?;
+         let tiles_fence: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE)?;
+         let event = CreateEventW(None, false, false, None)?;
+@@ -4591,7 +4741,11 @@
          if policy.sampler_priming == crate::vendor::SamplerPriming::NativeRoots {
              crate::pipeline::samplers::prime(&device);
          }
@@ -8303,7 +8375,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              device,
              _sampler_pipelines: sampler_pipelines,
              queues: [queue, compute],
-@@ -5173,6 +5321,7 @@
+@@ -5173,6 +5327,7 @@
  /// A host command list, recorded from allocators of the threads that open
  /// it (`crate::allocators`).
  pub(crate) struct HostList {
@@ -8311,7 +8383,27 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      pub(crate) list: ID3D12GraphicsCommandList,
      /// The same list as `ID3D12GraphicsCommandList7`, for its `Barrier`
      /// (`crate::barriers`): cast once when the list is made.
-@@ -6660,6 +6809,24 @@
+@@ -5698,10 +5853,7 @@
+         STATS[3].fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
+         if hr < 0 {
+             let e = windows::core::HRESULT(hr);
+-            fail_hr(e, format_args!(
+-                "a host command list did not close ({e:?}): a command recorded into it was invalid{}",
+-                last_notes(&[owner]),
+-            ));
++            owner.report_close_failure(e);
+         }
+     }
+ 
+@@ -6583,6 +6735,7 @@
+     static ON: OnceLock<bool> = OnceLock::new();
+     *ON.get_or_init(|| {
+         dred_hw_on() || aftermath_wanted() || std::env::var_os("LARP_NAME_OBJECTS").is_some()
++            || std::env::var_os("LARP_D3D12_DEBUG").is_some()
+     })
+ }
+ 
+@@ -6660,6 +6813,24 @@
      }
  }
  
@@ -8336,7 +8428,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
  const SCRATCH_CHUNK: u64 = 4 << 20;
  /// A list's first chunk: most
  /// lists put a few constants or a rectangle's corners there, and every
-@@ -10102,7 +10269,7 @@
+@@ -10102,7 +10273,7 @@
  ///    bottom-of-pipe write is known to satisfy, at an address a flight may
  ///    write ([`late_met`]);
  /// 5. the title blocks on a fence without an event;
@@ -8345,7 +8437,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
  ///    fewer, not until there are none.
  ///
  /// What the title is told (bottom-of-pipe writes, fence values) is told
-@@ -10313,7 +10480,7 @@
+@@ -10313,7 +10484,7 @@
      flags.iter().filter(|f| f.2).map(|f| (f.0, f.1)).collect()
  }
  
@@ -8354,7 +8446,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
  /// fewer (128 stopped the submitting thread twice a frame for 92-103 ms in
  /// all while the card stood idle 64-113 ms a frame, in three runs;
  /// 32 settled the flights three times a
-@@ -10324,6 +10491,107 @@
+@@ -10324,6 +10495,107 @@
  /// all at once ran the slots out before.
  const LATE_MOST: usize = 256;
  
@@ -8462,7 +8554,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
  /// Per host copy, the ranges a submission's shaders may write, as declared
  /// (address, end).
  type Declared = (std::sync::Arc<crate::shadow::Shadow>, Vec<(usize, usize)>);
-@@ -12485,7 +12753,7 @@
+@@ -12485,7 +12757,7 @@
  /// on the line's lock and [`LINE_LANDED`], and takes the whole list at
  /// once; it is the only thread that takes from it, so nothing is given
  /// back twice. No one waits for the list to drain: the count of lists in
@@ -8471,7 +8563,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
  /// process ends it.
  fn lander() {
      frame_thread();
-@@ -12577,6 +12845,9 @@
+@@ -12577,6 +12849,9 @@
      LATE_WAITED[why.min(10)].fetch_add(us, Ordering::Relaxed);
      SUBMISSION_US[1].fetch_add(us, Ordering::Relaxed);
      note_hitch_us(HITCH_GPU_WAIT, us);
@@ -8481,7 +8573,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      if let Some(t) = hitch_detail::enabled() {
          t.relay(why, us);
      }
-@@ -13605,6 +13876,7 @@
+@@ -13605,6 +13880,7 @@
              let list7 = list.cast::<ID3D12GraphicsCommandList7>()?;
              let cached = crate::pipeline::hot_flags_cache();
              Ok(HostList {
@@ -8489,7 +8581,16 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
                  list,
                  list7,
                  compute: is_compute,
-@@ -16994,6 +17266,8 @@
+@@ -16745,7 +17021,7 @@
+     /// flight ([`Host::behind_copies`], [`Host::graphics_send`]): a list
+     /// that holds nothing of the tiles may still read or write them there.
+     /// Even a new mapping can race a copy to another chunk of the same
+-    /// resource (D3D12 message 1047). Order these on AMD by default, with
++    /// resource (D3D12 message 1047). Order these on AMD and native Blackwell by default, with
+     /// `LARP_TILES_AFTER_COPIES=0` or `1` overriding new mappings only.
+     /// Under the submission lock, publish prior copies before the graphics
+     /// wait. Only after the mapping can a later copy wait on its tile fence.
+@@ -16994,6 +17270,8 @@
              crate::list::recycle(lists, &order);
              return None;
          };
@@ -8498,7 +8599,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          let most = {
              let mut line = line();
              let Line { line: items, written, by_copy, lists: flying, .. } = &mut *line;
-@@ -17033,14 +17307,14 @@
+@@ -17033,14 +17311,14 @@
                  sent_at: sent.sent_at,
              }));
              items.extend(sent.writes.into_iter().map(|(at, what, bytes, mark)| Late::Write(at, what, bytes, mark)));
@@ -8515,7 +8616,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          } else {
              LINE_MOVED.notify_one();
          }
-@@ -17322,6 +17596,7 @@
+@@ -17322,6 +17600,7 @@
          crate::shadow::preparing(this_submission);
          let started = std::time::Instant::now();
          note_hitch_us(HITCH_PRE_PREP, (started - locked).as_micros() as u64);
@@ -8523,7 +8624,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          #[cfg(feature = "diagnostics")]
          let (lock, before) = ((locked - called).as_micros() as u64, (started - locked).as_micros() as u64);
          #[cfg(feature = "diagnostics")]
-@@ -17375,6 +17650,7 @@
+@@ -17375,6 +17654,7 @@
                  copy_batch.publish(self, this_submission);
              }
          }
@@ -8531,7 +8632,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          crate::submitzones::to(crate::submitzones::Place::AskOnce);
          crate::vmcalls::set(crate::vmcalls::Phase::AskOnce);
          // One write-watch asking for everything the submission refreshes
-@@ -17451,6 +17727,7 @@
+@@ -17451,6 +17731,7 @@
              SUBMIT_RANGES.set(ranges);
          }
          let setup_done = detail.map(|_| (std::time::Instant::now(), settled));
@@ -8539,7 +8640,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          crate::vmcalls::set(crate::vmcalls::Phase::Refresh);
          let mut noted = PreludeNotes::default();
          // Where groups of `lists` end ([`Host::send_groups`]).
-@@ -17485,7 +17762,9 @@
+@@ -17485,7 +17766,9 @@
              if !unique && matches!(*list.close_state(), closing::State::Closing(_)) {
                  list.finish_pending_close();
              }
@@ -8549,7 +8650,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              sendprep::prepared();
              crate::submitzones::to(crate::submitzones::Place::Preludes);
              #[cfg(feature = "diagnostics")]
-@@ -17547,6 +17826,7 @@
+@@ -17547,6 +17830,7 @@
                  // Its title barriers run, in this order: the layouts they
                  // leave are the textures' from here.
                  list.layouts_submitted();
@@ -8557,7 +8658,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
                  lists.push(Some((*list.list).clone()));
                  carried::sent(list.segments());
              }
-@@ -17577,10 +17857,12 @@
+@@ -17577,10 +17861,12 @@
          if !own {
              crate::copyback::behind(self, runs, this_submission, &mut noted.moves, &mut tail);
          }
@@ -8570,7 +8671,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          crate::submitzones::to(crate::submitzones::Place::Snapshots);
          crate::watch::ask_once_end();
          crate::vmcalls::set(crate::vmcalls::Phase::Snapshot);
-@@ -17594,6 +17876,7 @@
+@@ -17594,6 +17880,7 @@
              #[cfg(feature = "diagnostics")]
              crate::copystat::add(crate::copystat::C::SnapshotUs, snapshots.elapsed().as_micros() as u64);
          }
@@ -8578,7 +8679,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          crate::vmcalls::set(crate::vmcalls::Phase::CardBefore);
          // Copies in the card's memory: what changed on their CPU side goes
          // up ahead of the lists, and a compare of what the shaders may
-@@ -17632,6 +17915,7 @@
+@@ -17632,6 +17919,7 @@
          if let Some(laps) = &mut laps {
              laps.mark(hitch_detail::SendPart::Textures);
          }
@@ -8586,7 +8687,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          // Buffer objects (`crate::bufobj`, diagnostics): the lists that used
          // one while a write lock on it was open, against the lock now; and
          // the check's sweep, once a frame.
-@@ -17677,6 +17961,7 @@
+@@ -17677,6 +17965,7 @@
          if let Some(laps) = &mut laps {
              laps.mark(hitch_detail::SendPart::Objects);
          }
@@ -8594,7 +8695,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          // Take the pieces and their mappings alongside the other late uploads.
          crate::submitzones::to(crate::submitzones::Place::PiecesSend);
          if crate::ownedslab::zeros_waiting() {
-@@ -17692,6 +17977,7 @@
+@@ -17692,6 +17981,7 @@
          if crate::shadow::owned_sends_waiting() {
              self.small_send(this_submission, prelude_sends.as_mut(), &mut copy_batch);
          }
@@ -8602,7 +8703,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          // Drain all fed-heap writes pending at the end of preparation. The
          // submission's lists run behind both the scatter and copy queues.
          if crate::heapfeed::queued() {
-@@ -17700,6 +17986,7 @@
+@@ -17700,6 +17990,7 @@
          if let Some(laps) = &mut laps {
              laps.mark(hitch_detail::SendPart::Buffers);
          }
@@ -8610,7 +8711,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          copy_batch.flush(self, this_submission);
          // The last drain is taken: the uploads recorded for this call go to
          // the front of its helper lists.
-@@ -17729,6 +18016,7 @@
+@@ -17729,6 +18020,7 @@
          if let Some(laps) = &mut laps {
              laps.mark(hitch_detail::SendPart::Tiles);
          }
@@ -8618,7 +8719,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          crate::submitzones::to(crate::submitzones::Place::CardBefore);
          let back = declared_writes(runs, &copies.writes);
          copies.reset();
-@@ -17752,6 +18040,7 @@
+@@ -17752,6 +18044,7 @@
              self.sends_signal(&mut submitted, late);
              false
          };
@@ -8626,7 +8727,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          // Steal from the back while the closer drains the front.
          for list in runs.iter().rev() {
              list.finish_pending_close();
-@@ -17919,6 +18208,7 @@
+@@ -17919,6 +18212,7 @@
              let prep_us = (prepared - started).saturating_sub(settled).as_micros() as u64;
              SUBMISSION_US[0].fetch_add(prep_us, Ordering::Relaxed);
              note_hitch_us(HITCH_PREP, prep_us);
@@ -8634,7 +8735,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              submitting(0, 0);
              #[cfg(feature = "diagnostics")]
              crate::copystat::submission_ends(lock, before);
-@@ -18067,6 +18357,7 @@
+@@ -18067,6 +18361,7 @@
          SUBMISSION_US[0].fetch_add(prep_us, Ordering::Relaxed);
          SUBMISSION_US[1].fetch_add(gpu_us, Ordering::Relaxed);
          note_hitch_us(HITCH_PREP, prep_us);
@@ -8642,7 +8743,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          note_hitch_us(HITCH_GPU_WAIT, gpu_us);
          if let Some(t) = detail {
              t.synchronous(gpu_us);
-@@ -18642,6 +18933,7 @@
+@@ -18642,6 +18937,7 @@
          }
          #[cfg(debug_assertions)]
          debug_assert!(matches!(*self.close_state(), closing::State::Open));
@@ -8650,7 +8751,36 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          self.segments.fetch_add(1, Ordering::Relaxed);
      }
  
-@@ -18910,6 +19202,7 @@
+@@ -18790,12 +19086,25 @@
+         }
+     }
+ 
++    // Close may be the first call to report an earlier invalid command.
++    // On either close path capture only non-blocking snapshots. Recording
++    // and submission can still own locks here.
++    #[cold]
++    fn report_close_failure(&self, code: windows::core::HRESULT) -> ! {
++        let queue = if self.compute { "compute" } else { "direct" };
++        let pipelines = describe_pipelines(self.record.try_pipelines().as_ref());
++        let notes = last_notes(&[self]);
++        fail_hr(code, format_args!(
++            "a host command list did not close ({code:?}): a command recorded into it was invalid; \
++             list={} queue={queue} work={} pipelines={pipelines}{notes}",
++            self.id(), self.has_gpu_work(),
++        ))
++    }
++
+     fn close_inline(&self) {
+         // SAFETY: this recording was never handed to the closer.
+         if let Err(e) = unsafe { self.list.Close() } {
+-            fail_hr(e.code(), format_args!(
+-                "a host command list did not close ({e}): a command recorded into it was invalid"
+-            ));
++            self.report_close_failure(e.code());
+         }
+         self.closed_side(LEASE_LIST);
+     }
+@@ -18910,6 +19219,7 @@
      /// list's last submission finished.
      fn clear(&self) {
          self._alive.used();
@@ -8658,7 +8788,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          self.id.store(fresh_id(), Ordering::Relaxed);
          self.gpu_work.store(GPU_EMPTY, Ordering::Relaxed);
          self.segments.store(0, Ordering::Relaxed);
-@@ -19001,8 +19294,7 @@
+@@ -19001,8 +19311,7 @@
      ) {
          let mut pending = self.pending_barriers.lock().unwrap_or_else(|e| e.into_inner());
          if !pending.try_merge(globals, textures) {
@@ -8668,7 +8798,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              let _ = pending.try_merge(globals, textures);
          }
          self.has_pending_barriers.store(true, Ordering::Relaxed);
-@@ -19026,8 +19318,7 @@
+@@ -19026,8 +19335,7 @@
          // As on a merge conflict, record synchronously while this list
          // owns the batch. Keep both Vec allocations for its next barrier.
          let mut pending = self.pending_barriers.lock().unwrap_or_else(|e| e.into_inner());
@@ -8678,7 +8808,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      }
  
      /// Commands that cannot modify either twin can retain a synchronized depth region.
-@@ -19086,10 +19377,11 @@
+@@ -19086,10 +19394,11 @@
      pub(crate) fn note_barriers(&self, globals: &[crate::barriers::Global], textures: &[crate::barriers::Texture]) {
          if self.gpu_work.load(Ordering::Relaxed) < GPU_COMMANDS {
              self.mark_dirty(DIRTY_BARRIER_BATCHES);
@@ -8694,7 +8824,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              self.gpu_work.store(GPU_BARRIERS, Ordering::Relaxed);
          }
      }
-@@ -19129,18 +19421,23 @@
+@@ -19129,18 +19438,23 @@
      pub(crate) fn uses(&self, resource: crate::object::This, copy: &std::sync::Arc<crate::resource::HostTexture>, wanted: u32) -> bool {
          copy.note_drawn();
          let write = wanted & WRITE_STATES != 0;
@@ -8726,7 +8856,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          if write && self.tracks_twins() {
              // Preserve synchronized depth/twin pairs of unrelated resources;
              // only invalidate pairs that reference the written texture itself.
-@@ -19149,9 +19446,6 @@
+@@ -19149,9 +19463,6 @@
          } else {
              self.note_gpu_commands(|| !write);
          }
@@ -8736,7 +8866,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          if copy.rest().is_some() {
              self.own_use(copy, wanted);
          }
-@@ -20104,6 +20398,27 @@
+@@ -20104,6 +20415,27 @@
          self.mark_dirty(DIRTY_GPU_WRITES);
      }
  
@@ -8764,7 +8894,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      /// A submission-time fill precedes these GPU writes. Ordinary Step::Copy
      /// destinations are already ordered with fills at submission.
      pub(crate) fn defers_gpu_write(&self, address: usize, len: usize) -> bool {
-@@ -20243,6 +20558,72 @@
+@@ -20243,6 +20575,72 @@
          Some((buffer, offset, gpu, data))
      }
  
@@ -8837,7 +8967,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      /// Compact 16-byte aligned scratch allocation for raw `u32` table lists
      /// read through a whole-chunk `ByteAddressBuffer` SRV (`State::place`).
      /// Cuts scratch consumption for small 1-16 word table lists by up to 16x,
-@@ -20277,15 +20658,18 @@
+@@ -20277,15 +20675,18 @@
              return Some((place, gpu, data));
          }
          let reserve = |s: &mut Scratch| {
@@ -8860,7 +8990,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              s.used = at + len;
              let place = place.then(|| (lent(&chunk.buffer), at));
              Ok((place, chunk.gpu + at, (chunk.data + at as usize) as *mut u8))
-@@ -21022,10 +21406,14 @@
+@@ -21022,10 +21423,14 @@
  /// What a batch has gathered for one copy.
  struct Gathered {
      shadow: std::sync::Arc<crate::shadow::Shadow>,
@@ -8877,7 +9007,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      /// The ranges to bring up to date exactly (`Step::Exact`).
      exact: Vec<(usize, usize)>,
      /// With `LARP_ASK_WHY=1`: the plain refreshes (address, bytes, who
-@@ -21045,27 +21433,65 @@
+@@ -21045,27 +21450,65 @@
      Some(item)
  }
  
@@ -8960,7 +9090,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          &mut self.refreshes[at]
      }
  
-@@ -21073,6 +21499,9 @@
+@@ -21073,6 +21516,9 @@
          let end = address + len;
          let r = self.entry(shadow);
          (r.from, r.to) = (r.from.min(address), r.to.max(end));
@@ -8970,7 +9100,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          #[cfg(feature = "diagnostics")]
          if crate::askwhy::on() {
              r.members.push((address, len, ask));
-@@ -21111,28 +21540,53 @@
+@@ -21111,28 +21557,53 @@
              if !PARALLEL {
                  PREPARING[0].fetch_add(us, Ordering::Relaxed);
              }
@@ -9037,7 +9167,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          }
          if !gathered.exact.is_empty() {
              let started = timer();
-@@ -22313,6 +22767,7 @@
+@@ -22313,6 +22784,7 @@
      /// ([`Meter::intervals_line`]).
      presented: Option<std::time::Instant>,
      intervals: Vec<u32>,
@@ -9045,7 +9175,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      adaptive_wait_us: u64,
      prep_copies: HitchCopies,
      back_copies: HitchCopies,
-@@ -22328,6 +22783,28 @@
+@@ -22328,6 +22800,28 @@
      }
  }
  
@@ -9074,7 +9204,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
  impl Meter {
      fn new() -> Self {
          let now = std::time::Instant::now();
-@@ -22342,6 +22819,7 @@
+@@ -22342,6 +22836,7 @@
              logged: now,
              presented: None,
              intervals: Vec::new(),
@@ -9082,7 +9212,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              adaptive_wait_us: 0,
              prep_copies: HitchCopies::default(),
              back_copies: HitchCopies::default(),
-@@ -22357,6 +22835,7 @@
+@@ -22357,6 +22852,7 @@
      /// so what shows as uneven motion is the change from
      /// one time to the next.
      fn intervals_line(&mut self) {
@@ -9090,7 +9220,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          let mut times = std::mem::take(&mut self.intervals);
          let adaptive_wait_us = std::mem::take(&mut self.adaptive_wait_us);
          if times.len() >= 2 {
-@@ -22388,10 +22867,11 @@
+@@ -22388,10 +22884,11 @@
      }
  
      /// Counts a presented frame.
@@ -9103,7 +9233,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          #[cfg(feature = "diagnostics")]
          let fence_waits = crate::fence::waits::drain();
          let detail = hitch_detail::enabled().map(|t| t.take());
-@@ -22402,6 +22882,13 @@
+@@ -22402,6 +22899,13 @@
          let frame_card_copies = card_copies_now.saturating_sub(HITCH_CARD_COPIES_PREV.swap(card_copies_now, Ordering::Relaxed));
          let frame_card_barriers =
              card_barriers_now.saturating_sub(HITCH_CARD_BARRIERS_PREV.swap(card_barriers_now, Ordering::Relaxed));
@@ -9117,7 +9247,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          let thresh = hitch_threshold_us();
          let [copies, back] = if thresh != 0 {
              [
-@@ -22432,12 +22919,17 @@
+@@ -22432,12 +22936,17 @@
                      pre_prep_ms = format_args!("{:.1}", h_us[HITCH_PRE_PREP] as f64 / 1e3),
                      gpu_wait_ms = format_args!("{:.1}", h_us[HITCH_GPU_WAIT] as f64 / 1e3),
                      thin_wait_ms = format_args!("{:.1}", h_us[HITCH_THIN_WAIT] as f64 / 1e3),
@@ -9135,7 +9265,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
                      copies_ms = format_args!("{:.1}", copies[0] as f64 / 1e3),
                      copies_mb = format_args!("{:.2}", copies[1] as f64 / 1e6),
                      copyback_ms = format_args!("{:.1}", back[0] as f64 / 1e3),
-@@ -22476,6 +22968,7 @@
+@@ -22476,6 +22985,7 @@
                          "submission detail for long frame"
                      );
                  }
@@ -9143,7 +9273,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
                  #[cfg(feature = "diagnostics")]
                  if let Some([(title_count, title_us), (null_count, null_us)]) = fence_waits {
                      tracing::warn!(
-@@ -22500,9 +22993,9 @@
+@@ -22500,9 +23010,9 @@
              self.copy_stats_frames += 1;
          }
          self.plots.frame();
@@ -9154,7 +9284,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          let elapsed = self.since.elapsed();
          if elapsed < std::time::Duration::from_secs(1) {
              return;
-@@ -22899,6 +23392,8 @@
+@@ -22899,6 +23409,8 @@
          shown: &crate::resource::HostTexture,
          over: &[std::sync::Arc<crate::resource::HostTexture>],
          frame: u64,
@@ -9163,7 +9293,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      ) -> Option<bool> {
          let _zone = larp_tracy::zone!("present: copy and Present");
          let texture = &shown.texture;
-@@ -22940,6 +23435,9 @@
+@@ -22940,6 +23452,9 @@
              }
          }
          let mut presenter = self.presenter.lock().unwrap_or_else(|e| e.into_inner());
@@ -9173,7 +9303,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          if WINDOW_LOST.load(Ordering::Acquire) {
              return None;
          }
-@@ -22966,6 +23464,7 @@
+@@ -22966,6 +23481,7 @@
              }
          }
          if (p.width, p.height, p.format) != (width, height, format) {
@@ -9181,7 +9311,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              // Presents sent ahead hold back buffers until they have run.
              settle_now(WHY_SYNC);
              // Advance the target-view epoch strictly before `ResizeBuffers`
-@@ -23032,7 +23531,7 @@
+@@ -23032,7 +23548,7 @@
          note_hitch_us(HITCH_DLSSFG, dlssfg_t0.elapsed().as_micros() as u64);
          if dlssfg_presented {
              crate::frame::hold_to_vblanks(None);
@@ -9190,7 +9320,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              return Some(false);
          }
          // SAFETY: our swap chain, list and a live source texture.
-@@ -23194,7 +23693,7 @@
+@@ -23194,7 +23710,7 @@
              }
              {
                  let _zone = larp_tracy::zone!("swap chain Present");
@@ -9199,7 +9329,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
                  #[cfg(windows)]
                  leave_dxgi_fullscreen(&p.swap_chain);
                  if xefg {
-@@ -23203,16 +23702,29 @@
+@@ -23203,16 +23719,29 @@
                  let (base, flags) = present_params();
                  let held = present_vblanks(p.hwnd, base, flags, xefg);
                  let sync_interval = vblanks::effective_sync(base, held);
@@ -9229,7 +9359,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
                  if held > 1 && hr.0 == 0 && !crate::frame::adaptive_holding() {
                      drain_flips(&p.swap_chain, held);
                  }
-@@ -23223,7 +23735,7 @@
+@@ -23223,7 +23752,7 @@
                      present_ahead(flown, air, called.elapsed());
                  }
              }
@@ -9238,7 +9368,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
              #[cfg(feature = "diagnostics")]
              return Some(probe.is_some_and(|b| crate::capture::black(&b)));
              #[cfg(not(feature = "diagnostics"))]
-@@ -24217,6 +24729,7 @@
+@@ -24217,6 +24746,7 @@
              }
          };
          crate::hostmem::heap(pool, &heap);
@@ -9246,7 +9376,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          let buffer = self.uav_buffer_from(&heap, 0, size)?;
          note_buffer("unordered access, over a heap of its own", &buffer, size);
          Some((buffer, heap))
-@@ -24266,6 +24779,7 @@
+@@ -24266,6 +24796,7 @@
              return None;
          }
          crate::hostmem::heap(pool, &heap);
@@ -9254,7 +9384,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
          note_buffer("unordered access, over a heap of its own the CPU maps", &buffer, size);
          Some((buffer, heap, data.cast()))
      }
-@@ -26126,6 +26640,21 @@
+@@ -26126,6 +26657,21 @@
          }
      }
  
@@ -9276,7 +9406,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      #[test]
      fn retirement_only_invalidates_target_capable_resources() {
          use std::sync::atomic::{AtomicU64, Ordering};
-@@ -26374,6 +26903,45 @@
+@@ -26374,6 +26920,45 @@
          assert!(!waits.contains_key(&3));
      }
  
@@ -9322,7 +9452,7 @@ index 3c183206de153418caa5e766274514b1e5c00935..4f35de65ac72b62bdf72ab9685295c68
      #[test]
      fn gathered_steps_match_recorded_order_and_blocking_across_repeated_lists() {
          let first = [
-@@ -27087,12 +27655,17 @@
+@@ -27087,12 +27672,17 @@
      }
  }
  
@@ -13616,10 +13746,20 @@ index 752c2402745a882de95fff0bdead60ba4d32e0e8..db661db405dc97d4f074fcd7896365c8
      fn feed_pins_placed_objects_until_the_callback_returns() {
          let memory = Box::new([0u8; 256]);
 diff --git a/crates/larp-gpu/src/rr/convert.rs b/crates/larp-gpu/src/rr/convert.rs
-index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad6312a27c 100644
+index ee8647d841a0e374402c5a03046c85f6e4b11d54..efe5dd8c698210071fd60e4087d13f5b75a297d3 100644
 --- a/crates/larp-gpu/src/rr/convert.rs
 +++ b/crates/larp-gpu/src/rr/convert.rs
-@@ -144,6 +144,42 @@
+@@ -14,8 +14,7 @@
+ use windows::Win32::Graphics::Dxgi::Common::*;
+ 
+ use super::{Map, Normals, Roughness, Specular};
+-use crate::barriers::{Texture, record_textures, srv_to_uav_around};
+-use crate::host::HostList;
++use crate::host::{HostList, transition};
+ 
+ pub(super) const NOV: f32 = 0.5;
+ pub(super) const UNWRITTEN: f32 = 0.5;
+@@ -144,6 +143,42 @@
      return n;
  }
  
@@ -13662,7 +13802,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
  float3 EnvBRDFApprox2(float3 SpecularColor, float alpha, float NoV) {
      NoV = saturate(abs(NoV));
      float4 X;
-@@ -196,6 +232,11 @@
+@@ -196,6 +231,11 @@
  }
  
  void scene(uint3 id) {
@@ -13674,7 +13814,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      if ((flags & 1u) != 0u) {
          hit_out[id.xy] = distance_guide(hit_in, id.xy);
      }
-@@ -203,6 +244,8 @@
+@@ -203,6 +243,8 @@
          float bias;
          if ((flags & 4u) != 0u) {
              bias = saturate(reactive_in[id.xy]);
@@ -13683,7 +13823,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
          } else if ((flags & 256u) != 0u) {
              bias = spark(int2(id.xy));
          } else {
-@@ -214,27 +257,22 @@
+@@ -214,27 +256,22 @@
          if ((flags & 8u) != 0u) {
              bias = max(bias, saturate(transparency_in[id.xy]));
          }
@@ -13717,7 +13857,16 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      float roughness = saturate(rough_in[id.xy][ROUGH_CHANNEL]);
  #if GLOSS
      roughness = 1.0 - roughness;
-@@ -833,6 +871,7 @@
+@@ -727,7 +764,7 @@
+ /// A texture of the guides' or for them, counted in the memory account until it is destroyed.
+ pub(super) fn create_texture(device: &ID3D12Device, size: [u32; 2], format: DXGI_FORMAT) -> windows::core::Result<ID3D12Resource> {
+     let mut texture: Option<ID3D12Resource> = None;
+-    // SAFETY: committed texture created in `D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE` (`LAYOUT_SHADER_RESOURCE`).
++    // SAFETY: committed texture created in the guides' legacy shader-read state.
+     unsafe {
+         device.CreateCommittedResource(
+             &DEFAULT_HEAP,
+@@ -833,6 +870,7 @@
      color: Option<&ID3D12Resource>,
      masks: &crate::dlss::RrMasks,
      water: Option<&Water>,
@@ -13725,7 +13874,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      outputs: &[Option<&ID3D12Resource>; GUIDES.len()],
  ) {
      // SAFETY: live resources.
-@@ -849,8 +888,8 @@
+@@ -849,8 +887,8 @@
      }
      table.srv(8, water.map(|w| &w.surface), super::water::SURFACE);
      table.srv(9, water.map(|w| &w.depth), super::water::DEPTH);
@@ -13736,7 +13885,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      for (i, (output, guide)) in (0..).zip(outputs.iter().zip(GUIDES)) {
          table.uav(i, *output, own(*output, guide.format()));
      }
-@@ -873,17 +912,20 @@
+@@ -873,17 +911,20 @@
      water: Option<u32>,
      /// The cleaned picture's texture.
      color: bool,
@@ -13759,15 +13908,60 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      }
  }
  
-@@ -963,6 +1005,7 @@
+@@ -912,22 +953,32 @@
+         list.keep(*texture);
+     }
+     list.keep(&table.heap);
+-    let (to_uav, to_srv): (SmallVec<[Texture; 8]>, SmallVec<[Texture; 8]>) =
+-        writes.iter().map(|t| srv_to_uav_around(t)).map(|[to_uav, to_srv]| (to_uav, to_srv)).unzip();
++    // Only private outputs belong here. Their creation, copies and subsequent
++    // guide passes all use legacy states, including the shader-read rest state.
++    let read = D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE;
++    let write = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
++    let steps = |from, to| writes.iter().map(|t| transition(t, from, to)).collect::<SmallVec<[_; 8]>>();
++    let to_uav = steps(read, write);
++    let to_srv = steps(write, read);
+     list.note_gpu_work();
+     // The title's transitions to what this pass reads go first.
+     list.flush_pending_barriers();
+-    record_textures(&list.list, &to_uav);
+-    // SAFETY: open command list, the ring's shader-visible heap & compiled root signature/PSO.
++    // SAFETY: open list, live output textures at rest, the ring's shader-visible
++    // heap and compiled root signature/PSO.
+     unsafe {
++        if !to_uav.is_empty() {
++            list.list.ResourceBarrier(&to_uav);
++        }
+         list.list.SetDescriptorHeaps(&[Some(table.heap.clone())]);
+         list.list.SetComputeRootSignature(root);
+         list.list.SetPipelineState(pso);
+         list.list.SetComputeRoot32BitConstants(0, words.len() as u32, words.as_ptr().cast(), 0);
+         list.list.SetComputeRootDescriptorTable(1, table.gpu);
+         list.list.Dispatch(words[0].div_ceil(GROUP), words[1].div_ceil(GROUP), 1);
++        if !to_srv.is_empty() {
++            list.list.ResourceBarrier(&to_srv);
++        }
+     }
+-    record_textures(&list.list, &to_srv);
+ }
+ 
+ /// Copies the title's water surface and depth to ours ([`super::water`]), both of `size`, marked
+@@ -963,8 +1014,14 @@
      color: Option<&ID3D12Resource>,
      view: Option<super::View>,
      water: Option<&Water>,
 +    cutouts: Option<super::Cutouts<'_>>,
      raw: bool,
  ) -> Result<Outputs, String> {
++    // The private guides rest in ALL_SHADER_RESOURCE, which includes
++    // pixel access. The caller handles unsupported lists before dispatch.
++    if list.compute {
++        return Err("guide conversion requires a graphics command list".to_owned());
++    }
      let Some(host) = crate::host::host() else {
-@@ -982,13 +1025,17 @@
+         return Err("host device unavailable".to_owned());
+     };
+@@ -982,13 +1039,17 @@
      ];
      let table = Table::new(list, &host.device).map_err(|e| format!("failed creating RR guide descriptor heap: {e}"))?;
      let masks = crate::dlss::take_rr_masks();
@@ -13786,7 +13980,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      let has = Has {
          hit,
          real: hits.real,
-@@ -996,6 +1043,8 @@
+@@ -996,6 +1057,8 @@
          masks: masks.each_ref().map(Option::is_some),
          water: water.map(|w| w.turn),
          color: outputs.color.is_some(),
@@ -13795,7 +13989,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      };
      let writes: SmallVec<[&ID3D12Resource; 6]> = present.into_iter().flatten().collect();
      run(list, (&made.root, &made.pso), &table, &constants(render, view, has), &writes);
-@@ -1123,6 +1172,17 @@
+@@ -1123,6 +1186,17 @@
          assert_eq!(Has { color: true, water: Some(3), ..Has::default() }.flags(), 256 + 192 + 16);
      }
  
@@ -13813,7 +14007,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      /// Waits for the pass, which is made on a thread of its own.
      fn ready(device: &ID3D12Device, kinds: Kinds) -> &'static Made {
          loop {
-@@ -1212,6 +1272,86 @@
+@@ -1212,6 +1286,86 @@
          }
      }
  
@@ -13900,7 +14094,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
      #[test]
      #[ignore = "requires D3D12; reads the reflection motion shader back without NGX"]
      fn motion_pixels_use_signed_scale_and_reject_bad_history() {
-@@ -1356,7 +1496,7 @@
+@@ -1356,7 +1510,7 @@
              for wet in [true, false] {
                  let water = water(if wet { turn } else { (turn + 1) % TURNS });
                  let hits = Hits { scene: scene.then_some(&scene_hit), real: true, water: None };
@@ -13909,7 +14103,7 @@ index ee8647d841a0e374402c5a03046c85f6e4b11d54..2ac7f31fba293529f00075bc8778c8ad
                  assert_eq!(made.hit.is_some(), scene);
                  let hit = made.hit.as_ref().map(|hit| copied(&list, device, hit));
                  seen.push((scene, wet, copied(&list, device, &made.albedo), hit));
-@@ -1528,8 +1668,8 @@
+@@ -1528,8 +1682,8 @@
          let kinds = Kinds::of(&Map::parse(super::super::BUILT_IN).unwrap());
          ready(&host.device, kinds);
          let list = host.new_list().unwrap();
@@ -15341,7 +15535,7 @@ index 46a9412deee03684287a65ca60e3b606318c6f27..045abe932855dc6fe974fb899a6c8788
              if let Some(shadow) = &entry.shadow {
                  // The fed heap, which is no buffer object's: its copy stands
 diff --git a/crates/larp-gpu/src/sharpen.rs b/crates/larp-gpu/src/sharpen.rs
-index 42569fd27a1cbf77da3716b998b4d9b65e460b9d..f9d9222f86c6251516da0cd78f6f379a4ef41008 100644
+index 42569fd27a1cbf77da3716b998b4d9b65e460b9d..d59116d72b59abb5ecaf89d4f6c8816c55a5e5cc 100644
 --- a/crates/larp-gpu/src/sharpen.rs
 +++ b/crates/larp-gpu/src/sharpen.rs
 @@ -762,7 +762,13 @@
@@ -15359,7 +15553,52 @@ index 42569fd27a1cbf77da3716b998b4d9b65e460b9d..f9d9222f86c6251516da0cd78f6f379a
      }
  
      fn make_with(
-@@ -1859,6 +1865,7 @@
+@@ -836,27 +842,35 @@
+             give_up(mode, format!("unsupported output format {}", desc.Format.0));
+             return None;
+         }
+-        let made_desc = D3D12_RESOURCE_DESC {
++        let made_desc = D3D12_RESOURCE_DESC1 {
++            Dimension: desc.Dimension,
++            Width: desc.Width,
++            Height: desc.Height,
++            DepthOrArraySize: desc.DepthOrArraySize,
+             MipLevels: 1,
+-            Alignment: 0,
++            Format: desc.Format,
++            SampleDesc: desc.SampleDesc,
+             Layout: D3D12_TEXTURE_LAYOUT_UNKNOWN,
+             Flags: D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+-            ..*desc
++            ..Default::default()
+         };
+         let heap = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() };
+         let mut made: Option<ID3D12Resource> = None;
+-        // SAFETY: plain creation of a texture; starts in UAV layout so the upscaler can
+-        // write directly into it before sharpening into the title's output.
+-        let result = unsafe {
+-            device.CreateCommittedResource(
++        // The scratch texture uses enhanced barriers in record_from. Start in
++        // the matching UAV layout so the upscaler can write to it directly.
++        // SAFETY: plain texture description and a live output pointer.
++        let result = device.cast::<ID3D12Device10>().and_then(|device| unsafe {
++            device.CreateCommittedResource3(
+                 &heap,
+                 D3D12_HEAP_FLAG_NONE,
+                 &made_desc,
+-                D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
++                D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS,
++                None,
++                None,
+                 None,
+                 &mut made,
+             )
+-        };
++        });
+         let made = match (result, made) {
+             (Ok(()), Some(t)) => t,
+             (result, _) => {
+@@ -1859,6 +1873,7 @@
                  Case { format: DXGI_FORMAT_R32G32B32A32_FLOAT, bpp: 16, hdr: true, tex_w: 17, tex_h: 13, width: 17, height: 13, strength: 0.0 },
                  Case { format: DXGI_FORMAT_R32G32B32A32_FLOAT, bpp: 16, hdr: true, tex_w: 17, tex_h: 13, width: 17, height: 13, strength: 1.5 },
                  // Primary runtime HDR output format (R16G16B16A16_FLOAT).
@@ -16430,7 +16669,7 @@ index 9c30c8a1b7e45255301e900be4af789b67939f5e..402f2aea00fa4583c1e80fa12bedfeb1
      fn partial_views_keep_guard_notifications_and_match_scalar_aliases() {
          let mut v = Views::new();
 diff --git a/crates/larp-gpu/src/vendor.rs b/crates/larp-gpu/src/vendor.rs
-index ed0cc3704a4fbc87eec48083ee5b412a76441f27..861b7e6a1f469d357e029a3596d0b57fa52454d9 100644
+index ed0cc3704a4fbc87eec48083ee5b412a76441f27..ae1faac8a24343833fcb5adde407373c1728e253 100644
 --- a/crates/larp-gpu/src/vendor.rs
 +++ b/crates/larp-gpu/src/vendor.rs
 @@ -205,6 +205,10 @@
@@ -16444,7 +16683,57 @@ index ed0cc3704a4fbc87eec48083ee5b412a76441f27..861b7e6a1f469d357e029a3596d0b57f
      fn detect(
          vendor: Vendor,
          device_id: u32,
-@@ -1523,6 +1527,13 @@
+@@ -272,7 +276,11 @@
+             probe_large_heap: probe_large_heap(wine, amd, setting("LARP_UNCAPPED_VIEWS").as_deref()),
+             radeon_descriptor_holds: amd,
+             cbv_stride_word: amd,
+-            tiles_after_copies: new_tiles_after_copies(amd, setting("LARP_TILES_AFTER_COPIES").as_deref()),
++            // Validation also reports in-flight writes during UpdateTileMappings on native RTX 50.
++            tiles_after_copies: new_tiles_after_copies(
++                amd || (native_nvidia && family == GpuFamily::NvidiaBlackwell),
++                setting("LARP_TILES_AFTER_COPIES").as_deref(),
++            ),
+             copy_queue_parallel: copy_queue_parallel(native_nvidia, setting("LARP_COPY_QUEUE_PARALLEL").as_deref()),
+             tiled_alias_allowed,
+             whole_buffers: setting("LARP_WINE_NO_SPARSE").map_or(nvidia_wine, |v| v.trim() != "0"),
+@@ -536,11 +544,11 @@
+ 
+ // Adapted from VGLALALA/vodka-rdna b6572d08, via iceboerg00/larp-amd
+ // be97eb5 (GPL-3.0). Keep the extra ordering opt-in on other adapters.
+-fn new_tiles_after_copies(amd: bool, setting: Option<&str>) -> bool {
++fn new_tiles_after_copies(order_by_default: bool, setting: Option<&str>) -> bool {
+     match setting.map(str::trim) {
+         Some("0") => false,
+         Some("1") => true,
+-        _ => amd,
++        _ => order_by_default,
+     }
+ }
+ 
+@@ -660,7 +668,21 @@
+     use super::*;
+ 
+     #[test]
+-    fn new_mappings_default_to_copy_ordering_only_on_amd() {
++    fn new_mappings_order_copies_on_native_blackwell() {
++        let adapter = |name, wine, value: Option<&str>| {
++            HostPolicy::detect(Vendor::Nvidia, 0, name, wine, || None, |key| match (key, value) {
++                ("LARP_TILES_AFTER_COPIES", Some(x)) => Ok(x.into()),
++                _ => Err(VarError::NotPresent),
++            }).tiles_after_copies
++        };
++        assert!(adapter("NVIDIA GeForce RTX 5080", false, None));
++        assert!(!adapter("NVIDIA GeForce RTX 5080", false, Some("0")));
++        assert!(!adapter("NVIDIA GeForce RTX 5080", true, None));
++        assert!(!adapter("NVIDIA GeForce RTX 4090", false, None));
++    }
++
++    #[test]
++    fn new_mappings_use_adapter_policy_unless_overridden() {
+         for setting in [None, Some(""), Some("unknown")] {
+             assert!(new_tiles_after_copies(true, setting));
+             assert!(!new_tiles_after_copies(false, setting));
+@@ -1523,6 +1545,13 @@
                  "HOST_NVIDIA.load(std::sync::atomic::Ordering::Relaxed)",
              ),
              ("shader/emit/lower.rs", "user_zero_for(host_nvidia(), stage)"),
