@@ -1,8 +1,71 @@
 # Seaglass Fast source notices
 
-Modified from 19 to 26 December 2026 for the Seaglass Fast community build.
+Modified from 19 to 28 December 2026 for the Seaglass Fast community build.
 
 The Seaglass launcher, setup scripts, timing examples and original changes are offered under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE). Existing source remains subject to its applicable notices. The software is provided without warranty.
+
+## Seaglass Fast 0.9.0, 28 December 2026
+
+This release combines the 0.8.9, 0.8.10 and tuned 0.8.11 development changes. It uses the same base revision as 0.8.8. [The source patch](engine/seaglass.patch) includes the Seaglass changes, shader sources and resource declarations. [Setup](engine/Setup.ps1) and [assembly](engine/Assemble.ps1) describe how they build. The launcher, profiles, graphics and memory options, fallback selection, tests and benchmark viewer were adapted for this release. The [Series X Emulator credits](https://sxe.dev/credits) helped identify public sources. No SXE executable, private source or game files are included.
+
+### Renderer and launcher
+
+- [VODKA 0.9.2](https://git.gtahub.st/github/git.vodka.build--skuza--vodka/src/tag/v0.9.2), skuza and contributors, GPL-3.0-or-later, commit 330ec3044bb28214297d22537148ecd81efd78fd. Adapted GPU readback ordering from lighterme, cache-key exclusions from hombagay and frame pacing fixes from the project. Existing Beer RR and pacing behavior form the baseline.
+- [Tequila 0.6.0](https://github.com/recompdev/tequila/tree/520ac57d5ec55722de9ceaccda0db359754f1b65), recompdev, Xmarc and contributors, GPL-3.0-or-later. Adapted [early preparation](https://github.com/recompdev/tequila/commit/67353c8be6af71efff92c4572a1ffe37e84da340), [memory guards](https://github.com/recompdev/tequila/commit/ce0db682cecd3070b0c2cb9fcbe1af734f48cfc9), [DLSS cleanup](https://github.com/recompdev/tequila/commit/0bda4d6d1adb24c01e96b1ed43a47ebd3173bccf), [controller taps](https://github.com/recompdev/tequila/commit/191058da37eb5721f3d8dffc5788e8f36d4e8628), host memory and target cleanup ideas. The startup wait guard also draws on Larp More Better 0.8.1 via Tequila. The [source patch](engine/seaglass.patch) includes the shadow filter pair. See the licensing notes below. Its fixed sampling pattern draws on the approach credited to ALapaque.
+- [Hustler d137](https://git.gtahub.st/skodar/CoinTosser/src/commit/c2a7493bc471996c3a926fd34eea5a1103a47e24/crates/hustler-pc/src/render), CoinTosser and contributors, GPL-3.0-or-later. Seaglass implements ordered binding packets and a fenced texture upload queue on its existing renderer. These implementations differ from the original projects.
+- [VODKA Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/tag/vodka-continued-1.1.2), Ibn_razzi and contributors. Adapted [completed batch storage reuse](https://git.gtahub.st/ClemEsBot1/vodka-continued/commit/75200ab0410e7c9606a2837695a4f9083417a2da) and [priority work selection](https://git.gtahub.st/ClemEsBot1/vodka-continued/commit/f6038753dbdf8fcef5865aba84006b28053afac9). The menu and mouse changes draw on VODKA 0.9.2.
+- [AMER 6.1.1](https://github.com/MorizBrasco/amer/commit/8d746e06459affb600699cc373793682771b0465), Moriz Brasco and contributors, GPL-3.0-or-later. Adapted selective preventive heap cleanup for the Seaglass allocator.
+- [Fidelity Hustler 9 HF1](https://git.gtahub.st/808squigg/Fidelity/commit/c1687b41e9ed0f91963acc1aea29ce48e61b9c3d), 808squigg and contributors, GPL-3.0-or-later. The optional [road filter](engine/seaglass.patch) builds using [Assemble.ps1](engine/Assemble.ps1).
+- [Tequila ray bin offsets](https://github.com/recompdev/tequila/blob/520ac57d5ec55722de9ceaccda0db359754f1b65/shaders/replace/ray_bin_offsets.hlsli), Xmarc and contributors, GPL-3.0-or-later. The optional pair is included with its [source](engine/seaglass.patch). The Seaglass loader checks the pair, device policy, and required bindings. Seaglass also adapts the lifetime of batched ray-tracing copy ranges to its own command list implementation.
+- GPU memory sharing adapts lazyjew's [VODKA Continued proposal 602](https://git.gtahub.st/ClemEsBot1/vodka-continued/pulls/602) at da95af41. The Seaglass option keeps the existing streaming, texture, ray tracing and frame-generation budgets.
+- Sun shadow filtering adapts [relaymlg's Darner proposal 1283](https://git.gtahub.st/TrustNo1/Darner/pulls/1283) at 312967f6 and [recompdev's Tequila 0.7.2](https://github.com/recompdev/tequila/releases/tag/v0.7.2). See the additional shader credits below.
+- Road lighting adapts [Fidelity Hustler 9](https://git.gtahub.st/808squigg/Fidelity/releases/tag/hustler-9) and the indirect-light work in [Darner 1273](https://git.gtahub.st/TrustNo1/Darner/pulls/1273). See the [source patch](engine/seaglass.patch) for the short and extended variants.
+- Beer RR glass adapts Bruno Magalhães's [Larp More Better 1176](https://github.com/larp-more-better/larp-more-better/pull/1176) at 0e80b9f4, on top of existing glass guides related to [1139](https://github.com/larp-more-better/larp-more-better/pull/1139). It uses the local renderer's camera data, jitter correction and validation. The active reconstruction check adapts [trustno1-coder's change](https://git.gtahub.st/TrustNo1/Darner/commit/34c7029e33edd129b578af0bc3146af97695ad1c).
+- Optional background memory checks adapt [Sinkleberg's VODKA Continued 554](https://git.gtahub.st/ClemEsBot1/vodka-continued/pulls/554) at dffaea5e and [Ibn-batutta's prerequisite](https://git.gtahub.st/ClemEsBot1/vodka-continued/commit/7f51f334e77b465be43d59be58ceca4d6d76f07c).
+- The bounded save flush adapts [Sinkleberg's VODKA Continued 515](https://git.gtahub.st/ClemEsBot1/vodka-continued/pulls/515) at 579b3cff5e. That patch also credits iTwiixZ for VGLALALA/vodka-rdna 42a9b9f7.
+- Sinkleberg and Coroq, streaming lookups from [VODKA Continued proposal 491](https://git.gtahub.st/ClemEsBot1/vodka-continued/pulls/491), adapted at revision 53a8328ac43ee68bca50c92c56cb129bab8fbcbf.
+- [Polka](https://github.com/polka-port/polka/tree/v1.1.8-native), including [GASBO-web's draw changes](https://github.com/polka-port/polka/pull/5), [tomk134's driving programs](https://github.com/polka-port/polka/commit/f5e19e8be249a0f09270045032b3b96e99447a38), [pipeline preparation](https://github.com/polka-port/polka/blob/v1.1.8-native/native/crates/darner-pc/src/render/ahead.rs) and [reflection filtering](https://github.com/polka-port/polka/blob/v1.1.8-native/native/crates/darner-pc/shaders/rr_own.hlsl).
+- Polka and Tequila, [fog and histogram shaders](https://github.com/polka-port/polka/tree/v1.1.8-native/native/shaders/replace). The patch includes the HLSL and resource declarations.
+- 808squigg, HissingCat, Volteone and Beer-XOF, [Fidelity Hustler 8 Hotfix 3](https://git.gtahub.st/808squigg/Fidelity/commit/258c7ab3214a9ad296095163c9b7758a109f9bd3). The adapted shader and helper are in the source patch.
+
+### Sun shadow shader
+
+`ab5455fc6abb804f.compute.hlsl` and its compiled form are distributed under [GPL-3.0-or-later](LICENSE). The file was adapted for Seaglass on 27 December 2026.
+
+- [relaymlg, Darner #1283](https://git.gtahub.st/TrustNo1/Darner/pulls/1283) contributed the [single-angle shadow filter and coloured-caster path](https://git.gtahub.st/TrustNo1/Darner/src/commit/312967f63bf211273238085f724fbcbdb87ecc6f/native/crates/darner-pc/shaders/programs/ab5455fc6abb804f.compute.hlsl). See [Darner's credits](https://git.gtahub.st/TrustNo1/Darner/src/commit/312967f63bf211273238085f724fbcbdb87ecc6f/NOTICE.md).
+- [Tequila 0.7.2 by recompdev](https://github.com/recompdev/tequila/releases/tag/v0.7.2) contributed the original coloured-caster shader.
+- jstBRA ([LarpCity #5603](https://github.com/larpcity/larp/pull/5603)) and ly05010419 ([VODKA #939](https://github.com/skuza-oss/vodka/pull/939)) contributed the structured cascade shader `191ecaed66eea3b1`. Its view helpers and the VODKA `view_heap_layout.hlsli` are used here.
+- [fablinoo and the kelvaroq contributors](https://github.com/fablinoo/kelvaroq) contributed the wide lighting tile format, brought into VODKA by [challi1337, #3916](https://github.com/skuza-oss/vodka/pull/3916).
+
+### Steady sun filters
+
+The two compute shaders and their compiled forms are licensed under [GPL-3.0-or-later](LICENSE). Seaglass modified them on 27 December 2026.
+
+- Recompdev, Xmarc and the [Tequila v0.6.0 contributors](https://github.com/recompdev/tequila/releases/tag/v0.6.0) supplied the opposite-angle and quarter-turn filter. [Recompdev's commit ba9b1267](https://github.com/recompdev/tequila/commit/ba9b1267efee80c95993c49ef706272a9965116f) has parent `93939cf881561876ca21972a560c821a759d6fdf`. The two programs were taken from release revision `520ac57d5ec55722de9ceaccda0db359754f1b65` and matched that commit's [opaque](https://github.com/recompdev/tequila/blob/520ac57d5ec55722de9ceaccda0db359754f1b65/shaders/replace/191ecaed66eea3b1.compute.hlsl) and [tinted](https://github.com/recompdev/tequila/blob/520ac57d5ec55722de9ceaccda0db359754f1b65/shaders/replace/ab5455fc6abb804f.compute.hlsl) source files.
+- jstBRA (LarpCity #5603) and ly05010419 ([VODKA #939](https://github.com/skuza-oss/vodka/pull/939)) contributed the structured cascade program `191ecaed66eea3b1`. Its VODKA descriptor lists, shifts and heap layout remain in use.
+- [fablinoo and the kelvaroq contributors](https://github.com/fablinoo/kelvaroq) contributed the wide lighting tile format, brought into VODKA by [challi1337, #3916](https://github.com/skuza-oss/vodka/pull/3916).
+- The tinted program `ab5455fc6abb804f` builds on Seaglass 0.8.10's adaptation of [relaymlg, Darner #1283](https://git.gtahub.st/TrustNo1/Darner/pulls/1283), [revision 312967f6](https://git.gtahub.st/TrustNo1/Darner/src/commit/312967f63bf211273238085f724fbcbdb87ecc6f/native/crates/darner-pc/shaders/programs/ab5455fc6abb804f.compute.hlsl), itself derived from [Tequila 0.7.2](https://github.com/recompdev/tequila/releases/tag/v0.7.2).
+- SeriesXEmulator 1.2.0's credits identified these two passes and attributed the fixed half-size neighbours to ALapaque (LarpCity #2259, `61a76f6`). Seaglass implements that idea independently with four adjacent half-resolution texels, clamped to the active area and the two views. The original LarpCity patch was unavailable for comparison.
+
+### Road lighting and history
+
+GPL-3.0-or-later. Seaglass adaptation dated 27 December 2026.
+
+- [808squigg, Fidelity Hustler 9](https://git.gtahub.st/808squigg/Fidelity/commit/bbc8af0e57f3c4d1b99b44a26b9274626cdf8c3b) supplied the foreground coverage and local light checks. The previous Seaglass port used [Hustler 8 Hotfix 3](https://git.gtahub.st/808squigg/Fidelity/commit/258c7ab3214a9ad296095163c9b7758a109f9bd3).
+- [trustno1-coder, Darner](https://git.gtahub.st/TrustNo1/Darner/commit/ee8dfeb7d8b2621399c588c3e45b6469bed3a18e) adapted pixzl’s current-frame fill for newly exposed ground. The [preceding fix](https://git.gtahub.st/TrustNo1/Darner/commit/a495e066b7de711480d057247dc1dcb27b35743d) confines old neighbouring light to leaves. Darner also credits VictorGabb and OZeT for diagnosing the outline. The short version adapts that fill and limits a bright sample against the rest of the footprint.
+- The full shader retains the original notices for Volteone/Darner, HissingCat, Beer-XOF, luoshengjin, dariusnv, sanleesam, KrakeKrip, LarpCeption, hako and VI-M. Its steady history already covers the long-filter settings described in [nandakoin’s Darner #1273](https://git.gtahub.st/TrustNo1/Darner/pulls/1273). Both approaches target the same pass.
+
+### Vehicle shadow recovery
+
+GPL-3.0-or-later. See the project LICENSE. Seaglass adaptation dated 28 December 2026.
+
+- [808squigg, Fidelity Hustler 9 Hotfix 1](https://git.gtahub.st/808squigg/Fidelity/commit/c1687b41e9ed0f91963acc1aea29ce48e61b9c3d) supplied the contact, motion and plane tests. The Seaglass adaptation retains promoted descriptors, packed SRV biases and bit-preserving reads from float views.
+- [Fidelity Hustler 9](https://git.gtahub.st/808squigg/Fidelity/commit/bbc8af0e57f3c4d1b99b44a26b9274626cdf8c3b) and [Hustler 8 Hotfix 3](https://git.gtahub.st/808squigg/Fidelity/commit/258c7ab3214a9ad296095163c9b7758a109f9bd3) provided the preceding history and surface tests.
+- The shader source retains credits for Volteone, Darner, HissingCat, Beer-XOF, luoshengjin, dariusnv, sanleesam, KrakeKrip, LarpCeption, hako and VI-M.
+
+### Benchmark material
+
+The city flight used VIrage 0.7.2 for camera timing and submission measurements. The comparison images are captures from separate local test sessions. Trademarks, artwork and third-party game content belong to their respective owners. The code license does not grant rights to the underlying game or its artwork. The release includes no game archives or player data.
 
 ## Seaglass Fast 0.8.8, 26 December 2026
 

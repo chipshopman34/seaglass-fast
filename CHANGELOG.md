@@ -1,5 +1,38 @@
 # Changelog
 
+## Seaglass Fast 0.9.0 · 28 December 2026
+
+This pre-release combines the 0.8.9, 0.8.10 and tuned 0.8.11 development builds. The previous public version was 0.8.8 Hotfix 1.
+
+### Start here
+
+- New profiles open at native 1440p with frame generation, Neural Rendering and Beer RR off. Existing settings, saves and compatible cache entries stay in place.
+- Choose **Graphics → City profiles** for six tested combinations of DLSS Native, Ultra Quality, 30 FPS or uncapped 2× generation, and optional NR. Only the last preset requests NR. A compatible RTX 50 GPU and a separate NVIDIA NR runtime are required for that preset.
+- See [the day and night comparisons](docs/benchmarks.md) for all measurements, internal resolutions, five-second samples and test limitations.
+
+### Renderer and startup
+
+- Use the selected RTX 50 shader settings for both preparation and play. The renderer checks the adapter, wave size and applicable shader programs. Other GPU families keep the standard path.
+- Batch consecutive binding commands in their original order and reuse completed work buffers. Synchronize GPU writes before readback.
+- Prepare selected ray tracing passes and DLSS features during loading when memory permits. Fall back to preparing them on demand if the actual frame size differs.
+- Continue past the startup screen after four minutes without a new pipeline completion. Background preparation continues. Drawing can still wait for a required pipeline.
+- Reuse tiled texture memory, bound preventive cleanup and keep compatible pipeline entries. A shader variant, renderer or driver change may require fresh preparation.
+- Improve streaming lookups, rendering queue selection, short input handling and diagnostics for stack overflows. Some performance controls remain experimental.
+
+### Lighting and picture quality
+
+- Recover road lighting behind moving vehicles, stabilize glass with Beer RR and add guarded sun shadow filtering on compatible drivers.
+- Keep the fallback shader for affected NVIDIA drivers. Check the original shader and its variant before using the optional steady sun filters.
+- Keep the previous headlight, local shadow and lamp filtering controls. Try the optional long lighting history, moving sun filter, vehicle shadow recovery or alternate fog and exposure shaders individually in **More experiments**.
+
+### Upgrade
+
+Extract the new launcher into its own folder and choose **Use Fast**. Setup builds the updated renderer under `%LOCALAPPDATA%\SeaglassLauncher\Fast090-v1`. The user data and shader cache remain outside that folder. Existing custom renderer selections stay intact. The optional traffic and police settings remain independent and off on fresh installs.
+
+### Test conditions
+
+The six timed runs used the tuned 0.8.11 candidate on one RTX 5080 and Ryzen 7 7800X3D with driver 621.47. They exclude loading. Application submissions include generated frames and cannot confirm the display rate. The native version comparison used a separate set of runs with heat haze enabled. See [measurements and limitations](docs/benchmarks.md).
+
 ## Seaglass Fast 0.8.8 Hotfix 1
 
 ### What changed

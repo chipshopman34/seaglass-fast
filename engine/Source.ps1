@@ -42,14 +42,44 @@ try {
     }
 } finally { $zip.Dispose() }
 if (!(Test-Path -LiteralPath "$src\launcher\src\vram-model.json" -PathType Leaf)) { throw 'The pinned source lacks the renderer VRAM model.' }
-# The patch only adds source files. Create the one new directory before validating its paths.
-[void][IO.Directory]::CreateDirectory("$src\shaders\smooth")
+# The source archive is verified before extraction. No paths come from patch headers here.
+foreach ($path in @(
+    'apps\larp\src\run',
+    'crates\larp-core\src',
+    'crates\larp-gpu\src',
+    'crates\larp-gpu\src\clean_pixels',
+    'crates\larp-gpu\src\dlss',
+    'crates\larp-gpu\src\frame',
+    'crates\larp-gpu\src\host',
+    'crates\larp-gpu\src\list\thin',
+    'crates\larp-gpu\src\mips',
+    'crates\larp-gpu\src\pieces',
+    'crates\larp-gpu\src\pipeline\make',
+    'crates\larp-gpu\src\rrraw',
+    'crates\larp-gpu\src\rrraw\state',
+    'crates\larp-gpu\src\rt',
+    'crates\larp-gpu\src\shader_replace',
+    'crates\larp-hle\src',
+    'crates\larp-overlay\src\settings',
+    'crates\larp-shader\src\emit\bitcode\opt',
+    'crates\larp-shader\tests',
+    'shaders\hustler',
+    'shaders\hustler\road',
+    'shaders\hustler\road-hf1',
+    'shaders\seaglass\polka',
+    'shaders\seaglass\ray-bins',
+    'shaders\seaglass\steady',
+    'shaders\seaglass\sun',
+    'shaders\smooth'
+)) {
+    [void][IO.Directory]::CreateDirectory((Join-Path $src $path))
+}
 Write-Host 'Applying the Seaglass Fast renderer changes...'
 & "$PSScriptRoot\ApplyDelta.ps1" -SourceRoot $src -Patch "$PSScriptRoot\seaglass.patch"
 if ((Get-FileHash -LiteralPath "$src\scripts\get-runtimes.ps1").Hash -ne 'BA11AD8E0DF025809F53A8430F3A46BA0D16D83BB72892432857B888B22389D2') {
     throw 'Runtime installer checksum mismatch.'
 }
-if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne 'BA35470AA8DBFAA36CECBB3E8E8FA4E6083CA528B2D49B3297A2F2DD395DE3E5') {
+if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne '4C66DCB03588AEC744BDAB07D79E85AEE8BFBA4185DDAFB361E7C919292E0143') {
     throw 'Cargo package lock mismatch.'
 }
 # Setup always supplies the Windows SDK compiler. Source-only checks may omit it.
@@ -63,5 +93,21 @@ if ($Dxc) {
     & $Dxc -nologo -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect "$lamp.hlsl" -Fo "$lamp.dxil"
     if ($LASTEXITCODE -or ![IO.File]::Exists("$lamp.dxil") -or !([IO.FileInfo]::new("$lamp.dxil").Length)) {
         throw 'Could not compile the smooth lamp filter with the Windows SDK shader compiler.'
+    }
+}
+
+# All three choices are embedded in the binary. Their resource layout matches
+# the pinned base shader. Keep its declarations alongside each source for tests.
+$pass = '34fb51b8a0312e82.compute'
+foreach ($name in 'hustler','hustler\road','hustler\road-hf1') {
+    $dir = Join-Path "$src\shaders" $name
+    foreach ($ext in 'cbvs','srvs','tsrvs','tuavs') {
+        [IO.File]::Copy("$src\shaders\replace\$pass.$ext", "$dir\$pass.$ext")
+    }
+    if ($Dxc) {
+        & $Dxc -nologo -WX -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect "$dir\$pass.hlsl" -Fo "$dir\$pass.dxil"
+        if ($LASTEXITCODE -or ![IO.File]::Exists("$dir\$pass.dxil") -or !([IO.FileInfo]::new("$dir\$pass.dxil").Length)) {
+            throw "Could not compile road lighting variant $name."
+        }
     }
 }

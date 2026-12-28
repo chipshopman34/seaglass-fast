@@ -11,8 +11,8 @@ using System.Windows.Media;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.8.1")]
-[assembly: System.Reflection.AssemblyFileVersion("0.8.8.1")]
+[assembly: System.Reflection.AssemblyVersion("0.9.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.9.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Seaglass Fast")]
 
 namespace Seaglass
@@ -48,7 +48,7 @@ namespace Seaglass
             View.Height = Math.Min(View.Height, SystemParameters.WorkArea.Height - 12);
             View.Width = Math.Min(View.Width, SystemParameters.WorkArea.Width - 12);
             View.Closing += (s,e) => { if (working) { e.Cancel = true; Status("Close the renderer before exiting.",true); } };
-            bool existing = File.Exists(session.Preset);
+            bool existing = File.Exists(session.Preset) || File.Exists(session.Settings);
             string warning = null;
             try { state.Load(gpu); }
             catch (Exception ex) { warning = ex.Message + " Review settings before saving."; }
@@ -81,6 +81,27 @@ namespace Seaglass
             BindOption("SeparateHud", state.SeparateHud, on => state.SeparateHud = on);
             BindOption("ProtectShadows", state.ProtectShadows, on => state.ProtectShadows = on);
             BindOption("ExtendedQueue", state.ExtendedQueue, on => state.ExtendedQueue = on);
+            BindOption("TunedShaders", state.TunedShaders, on => state.TunedShaders = on);
+            BindOption("RoadLighting", state.RoadLighting, on => state.RoadLighting = on);
+            BindOption("TiledPool", state.TiledPool, on => state.TiledPool = on);
+            BindOption("StableGlass", state.StableGlass, on => state.StableGlass = on);
+            BindOption("SunShadows", state.SunShadows, on => state.SunShadows = on);
+            BindOption("RoadLong", state.RoadLong, on => state.RoadLong = on);
+            BindOption("FastCompute", state.FastCompute, on => state.FastCompute = on);
+            BindOption("PagerChecks", state.PagerChecks, on => state.PagerChecks = on);
+            BindOption("RtAhead", state.RtAhead, on => state.RtAhead = on);
+            BindOption("UpscalerAhead", state.UpscalerAhead, on => state.UpscalerAhead = on);
+            BindOption("PrepareStall", state.PrepareStall, on => state.PrepareStall = on);
+            BindOption("PictureQueue", state.PictureQueue, on => state.PictureQueue = on);
+            BindOption("RootPackets", state.RootPackets, on => state.RootPackets = on);
+            BindOption("PcHeapsQuick", state.PcHeapsQuick, on => state.PcHeapsQuick = on);
+            BindOption("ResetLetGo", state.ResetLetGo, on => state.ResetLetGo = on);
+            BindOption("CleanPixels", state.CleanPixels, on => state.CleanPixels = on);
+            BindOption("SteadyShadows", state.SteadyShadows, on => state.SteadyShadows = on);
+            BindOption("PadTaps", state.PadTaps, on => state.PadTaps = on);
+            BindOption("RayBins", state.RayBins, on => state.RayBins = on);
+            BindOption("RoadHf1", state.RoadHf1, on => state.RoadHf1 = on);
+            BindOption("ThinHeadstart", state.ThinHeadstart, on => state.ThinHeadstart = on);
             BindOption("Traffic", state.Traffic, on => state.Traffic = on);
             BindOption("Police", state.Police, on => state.Police = on);
             Bind("UseFastGameplay", () => { state.Engine = ""; ReflectEngine(); Changed(); });
@@ -89,12 +110,26 @@ namespace Seaglass
             Bind("Fast", () => Apply(Profile.Fast(false)));
             Bind("Double", () => Apply(Profile.Fast(true)));
             Bind("Suggested", () => Apply(Profile.Suggested(device)));
+            for (int i = 0; i < 6; i++) {
+                int choice = i;
+                Bind("City" + i, () => {
+                    if (!state.Automatic) throw new InvalidOperationException("Choose Use Fast on the Play page for the city profiles.");
+                    var p = Profile.City(choice);
+                    p.CheckReflections(true, device);
+                    if (choice == 5 && !device.Rtx50 && device.Name != "Unknown GPU")
+                        throw new InvalidOperationException("The NR profile requires compatible RTX 50 hardware.");
+                    Apply(p);
+                    Status(choice == 5 ? "30 FPS with 2× and NR selected. The optional NVIDIA runtime is required." :
+                        "City profile selected. Play saves the picture settings. Local renderer switches are unchanged.");
+                });
+            }
             Bind("Export", Export);
             Bind("Import", Import);
             Bind("Backup", () => Transfer(false));
             Bind("Restore", () => Transfer(true));
             Bind("Validate", () => {
                 state.CheckGame();
+                state.CheckFeatures(device);
                 if (state.Automatic && !Bootstrap.Installed(state)) {
                     Status("Game files found. Play will set up Seaglass Fast.");
                     return;
@@ -107,7 +142,7 @@ namespace Seaglass
             Bind("Launch", () => Start(false));
             Bind("Prepare", () => Start(true));
             Bind("OpenFolder", () => { Directory.CreateDirectory(state.Root); Process.Start("explorer.exe", "\"" + state.Root + "\""); });
-            Status(warning ?? (existing ? "Saved profile loaded." : "GPU suggestion selected. Adjust it before saving."),warning != null);
+            Status(warning ?? (existing ? "Saved profile loaded." : "Native 1440p selected. Frame generation and Neural Rendering are off."),warning != null);
         }
         internal T Find<T>(string name) where T : FrameworkElement { return (T)View.FindName(name); }
         static Brush Ink(string color) { return (Brush)new BrushConverter().ConvertFromString(color); }
@@ -175,7 +210,7 @@ namespace Seaglass
                         editor.Children.Add(new Border { Style = (Style)View.Resources["Card"], Child = card });
                         card.Children.Add(new TextBlock { Text=groups[f.Key], FontSize=18, FontWeight=FontWeights.SemiBold });
                         string help = f.Key == "workers" ? "Use F10 to adjust smooth frame pacing. The 40 / 60 FPS fallback runs only when native pacing is off."
-                            : f.Key == "frame_warp" ? "Requires a compatible renderer, hardware and local NVIDIA components. Leave these off if unsure." : null;
+                            : f.Key == "frame_warp" ? "Frame Warp needs a custom renderer. Neural Rendering needs compatible hardware and a locally supplied nvngx_dlssnr.dll. Both are off by default." : null;
                         if (help != null) card.Children.Add(new TextBlock { Text=help, Style=(Style)View.Resources["Body"], Margin=new Thickness(0,5,0,2) });
                     }
                     var row = new DockPanel { Margin = new Thickness(0,12,0,0) };
@@ -245,6 +280,12 @@ namespace Seaglass
         }
         void ReflectEngine()
         {
+            Find<StackPanel>("CityProfiles").IsEnabled = state.Automatic && (device.Rtx || device.Name == "Unknown GPU");
+            Find<Button>("City5").IsEnabled = device.Rtx50 || device.Name == "Unknown GPU";
+            Find<CheckBox>("TunedShaders").IsEnabled = device.Rtx50;
+            Find<CheckBox>("SunShadows").IsEnabled = state.SunSupported;
+            Find<CheckBox>("SteadyShadows").IsEnabled = state.SunSupported;
+            Find<CheckBox>("RayBins").IsEnabled = state.SunSupported;
             Find<StackPanel>("FastOptions").IsEnabled = state.Automatic;
             if (state.Automatic) {
                 var box = Find<TextBox>("EnginePath");
@@ -327,11 +368,8 @@ namespace Seaglass
         {
             RequireStopped();
             state.CheckGame();
-            state.Options.Check();
+            state.CheckFeatures(device);
             bool auto = state.Automatic;
-            state.Options.CheckReflections(auto, device);
-            if (auto && (state.Options["frame_warp"]=="on" || state.Options["neural_rendering"]=="on"))
-                throw new InvalidOperationException("Experimental NVIDIA add-ons require a separately configured renderer. Disable them for automatic setup.");
             if (auto) state.Engine = state.Managed;
             bool install = auto && !Bootstrap.Installed(state);
             if (!install) state.Plan(false);

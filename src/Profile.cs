@@ -73,6 +73,41 @@ namespace Seaglass
             if (doubled) p["frame_generation"] = "2x";
             return p;
         }
+        // A new installation always starts at native resolution. Leave the
+        // alternative GPU suggestion and saved profiles available separately.
+        internal static Profile Native(Gpu gpu)
+        {
+            var p = Suggested(gpu);
+            p["resolution"] = "2560x1440";
+            p["upscaler_mode"] = "native";
+            p["frame_generation"] = "off";
+            p["neural_rendering"] = "off";
+            return p;
+        }
+
+        // Only a deliberate preset selection writes these additional picture
+        // keys. F10 owns them after the profile has been applied once.
+        bool cityPicture;
+        static readonly string[] CityNr = {
+            "neural_rendering_passes = 1x", "neural_rendering_scale = 100%",
+            "neural_rendering_preset = A", "neural_rendering_style = natural",
+            "neural_rendering_strength = 80%", "neural_rendering_detail = 100%",
+            "neural_rendering_local_tone = 0%", "neural_rendering_skin_detail = auto"
+        };
+        internal static Profile City(int choice)
+        {
+            if (choice < 0 || choice > 5) throw new ArgumentOutOfRangeException("choice");
+            var p = Fast(false);
+            p.cityPicture = true;
+            p["ray_reconstruction"] = "beer rr";
+            if (choice == 1 || choice >= 4) p["upscaler_mode"] = "ultra quality";
+            if (choice >= 2) {
+                p["frame_generation"] = "2x";
+                p["frame_rate"] = choice == 2 || choice == 5 ? "30" : "uncapped";
+            }
+            if (choice == 5) p["neural_rendering"] = "on";
+            return p;
+        }
         internal static Profile Suggested(Gpu gpu)
         {
             var p = new Profile();
@@ -115,7 +150,7 @@ namespace Seaglass
         // into the editor and launch plan without importing session flags.
         internal void ReadPicture(string contents)
         {
-            bool picture = true, raw = BeerRR, currentRawKey = false;
+            bool picture = true, raw = false, currentRawKey = false, sawRaw = false, sawRr = false;
             using (var input = new StringReader(contents)) {
                 string line;
                 while ((line = input.ReadLine()) != null) {
@@ -132,15 +167,17 @@ namespace Seaglass
                     if (key == "raw_reflections" || key == "rr_raw") {
                         if (key == "raw_reflections") currentRawKey = true;
                         else if (currentRawKey) continue;
+                        sawRaw = true;
                         raw = value == "on" || value == "1" || value == "true";
                         continue;
                     }
+                    if (key == "ray_reconstruction" && value == "on") sawRr = true;
                     var field = Fields.FirstOrDefault(f => f.Key == key);
                     if (field != null && !Session.Contains(key) && field.Choices.Contains(value))
                         this[key] = value;
                 }
             }
-            if (this["ray_reconstruction"] != "off")
+            if ((sawRaw || sawRr) && this["ray_reconstruction"] != "off")
                 this["ray_reconstruction"] = raw ? "beer rr" : "on";
         }
         internal bool BeerRR { get { return this["ray_reconstruction"] == "beer rr"; } }
@@ -152,6 +189,11 @@ namespace Seaglass
             bool migrate = previous.IndexOf("rr_raw", StringComparison.OrdinalIgnoreCase) >= 0;
             var edits = Fields.Where(f => !Session.Contains(f.Key) &&
                 (baseline == null || this[f.Key] != baseline[f.Key] || (migrate && f.Key == "ray_reconstruction"))).ToArray();
+            var extras = new List<string>();
+            if (cityPicture && baseline == null) {
+                extras.Add("vignette = off");
+                if (this["neural_rendering"] == "on") extras.AddRange(CityNr);
+            }
             if (edits.Length == 0) return previous;
             var output = new StringBuilder();
             bool picture = true, found = false, panelScale = baseline != null;
@@ -165,26 +207,28 @@ namespace Seaglass
                         if (picture) {
                             if (found) throw new InvalidDataException("Duplicate picture section in local settings.");
                             found = true;
-                            WriteSection(output, edits);
+                            WriteSection(output, edits, extras);
                             continue;
                         }
                     }
                     if (picture) {
                         var key = name.Split('=')[0].Trim().ToLowerInvariant();
                         if (key == "panel_scale") panelScale = true;
+                        if (extras.Any(row => row.Split('=')[0].Trim() == key)) continue;
                         if (edits.Any(f => f.Key == key || ((key == "raw_reflections" || key == "rr_raw") && f.Key == "ray_reconstruction"))) continue;
                     }
                     output.AppendLine(line);
                 }
             }
-            if (!found) WriteSection(output, edits);
+            if (!found) WriteSection(output, edits, extras);
             // The compact F9 default is set once. Preserve all later in-game size edits.
             if ((!found || picture) && !panelScale) output.AppendLine("panel_scale = 75%");
             return output.ToString();
         }
-        void WriteSection(StringBuilder output, IEnumerable<Field> edits)
+        void WriteSection(StringBuilder output, IEnumerable<Field> edits, IEnumerable<string> extras)
         {
             output.AppendLine("[picture]");
+            foreach (var row in extras) output.AppendLine(row);
             foreach (var field in edits) {
                 if (field.Key == "ray_reconstruction") {
                     output.AppendLine("ray_reconstruction = " + (BeerRR ? "on" : this[field.Key]));

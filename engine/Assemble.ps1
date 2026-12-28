@@ -34,6 +34,44 @@ foreach ($f in $files) { [IO.File]::Copy($f.FullName,(Join-Path $pack $f.Name)) 
 [IO.File]::Copy($fallback.FullName,(Join-Path $pack $od))
 Write-Host 'Building the 15 Seaglass Fast shadow overrides...'
 & "$PSScriptRoot\Shadows.ps1" -SourceRoot $SourceRoot -Pack $pack -Dxc $Dxc
+# Compile the public GPL variants with the same SDK used for the base pack.
+# Each replacement still goes through the renderer's device and layout checks.
+$inputFolder = Join-Path $SourceRoot 'shaders\seaglass'
+function Build-SeaglassVariant([string]$Group, [string]$Name, [string]$Output) {
+    $source = Join-Path $inputFolder "$Group\$Name.compute.hlsl"
+    if (![IO.File]::Exists($source)) { throw "Missing $Group shader $Name" }
+    [void][IO.Directory]::CreateDirectory($Output)
+    $target = Join-Path $Output "$Name.compute.dxil"
+    & $Dxc -nologo -WX -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect $source -Fo $target
+    if ($LASTEXITCODE -or ![IO.File]::Exists($target) -or ([IO.FileInfo]::new($target)).Length -lt 32) {
+        throw "The shader compiler could not build $Group shader $Name."
+    }
+}
+Write-Host 'Compiling additional sun, ray tracing and lighting variants...'
+Build-SeaglassVariant 'sun' 'ab5455fc6abb804f' $pack
+foreach ($id in '191ecaed66eea3b1','ab5455fc6abb804f') {
+    Build-SeaglassVariant 'steady' $id (Join-Path $pack 'steady')
+}
+foreach ($id in '2809db6c31de483d','9d1d228b02e56a96') {
+    Build-SeaglassVariant 'ray-bins' $id (Join-Path $pack 'ray-bins')
+}
+# Keep the normal pack available when the optional compute path is selected.
+$compute = Join-Path $Destination 'shader-compute'
+[void][IO.Directory]::CreateDirectory($compute)
+foreach ($path in [IO.Directory]::EnumerateFiles($pack, '*', [IO.SearchOption]::AllDirectories)) {
+    $outFile = Join-Path $compute ($path.Substring($pack.Length + 1))
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($outFile))
+    [IO.File]::Copy($path, $outFile)
+}
+foreach ($id in '34d88edf583f3778','fd46520032208bed') {
+    Build-SeaglassVariant 'polka' $id $compute
+    $views = @('cbvs','tsrvs','tuavs')
+    if ($id -eq 'fd46520032208bed') { $views += 'srvs' }
+    foreach ($ext in $views) {
+        $leaf = "$id.compute.$ext"
+        [IO.File]::Copy("$inputFolder\polka\$leaf", "$compute\$leaf")
+    }
+}
 foreach ($file in 'README.md','CHANGELOG.md','LICENSE') {
     [IO.File]::Copy((Join-Path $SourceRoot $file),(Join-Path $Destination $file))
 }

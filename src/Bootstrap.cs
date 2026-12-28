@@ -12,7 +12,7 @@ namespace Seaglass
 {
     internal static class Bootstrap
     {
-        internal const string Version = "seaglass-fast-088-v2";
+        internal const string Version = "seaglass-fast-090-v1";
         internal static readonly string[] Parts = {
             "Setup.ps1", "Source.ps1", "Toolchain.ps1", "Assemble.ps1", "ApplyDelta.ps1", "Shadows.ps1", "seaglass.patch"
         };
@@ -41,7 +41,7 @@ namespace Seaglass
         static string Stamp(Session state, Gpu gpu)
         {
             var input = Version + "\n" + gpu.Name + "\n" + gpu.DriverVersion + "\n" + state.Game + "\n" +
-                File.GetLastWriteTimeUtc(state.Game).Ticks + "\n" + state.Engine + "\n" + File.GetLastWriteTimeUtc(state.Engine).Ticks;
+                File.GetLastWriteTimeUtc(state.Game).Ticks + "\n" + state.Engine + "\n" + File.GetLastWriteTimeUtc(state.Engine).Ticks + "\n" + state.VariantKey;
             using (var text = new MemoryStream(Encoding.UTF8.GetBytes(input))) return Hash(text);
         }
         // The original prepared.version always used the renderer's Series X default.
@@ -49,7 +49,7 @@ namespace Seaglass
         static string Marker(Session state, bool full)
         {
             string console = state.Options["console"] == "series-s" ? ".series-s" : "";
-            // Retain the normal warm marker. Only the raw material variant differs.
+            // Preserve full vs balanced and raw vs standard markers. Stamp also covers the active shader pack.
             string raw = state.Options.BeerRR ? ".beer-rr" : "";
             return Path.Combine(state.Cache, "prepared" + console + raw + (full ? ".full" : "") + ".version");
         }

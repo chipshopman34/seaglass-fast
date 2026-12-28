@@ -14,6 +14,24 @@ namespace Seaglass
         internal bool Integrated { get; private set; }
         internal ulong DriverVersion { get; private set; }
         internal bool Rtx { get; private set; }
+        internal bool CanUseSun
+        {
+            get {
+                if (!Rtx || Integrated || DriverVersion == 0) return false;
+                uint low = (uint)(DriverVersion & 0xFFFF);
+                uint major = (uint)((DriverVersion >> 16) & 0xFFFF);
+                if (major < 10 || low >= 10000) return false;
+                uint release = (major % 10) * 10000 + low;
+                // Keep unknown and known problematic drivers on the regular shader.
+                return release >= 40000 && (release < 61600 || release >= 62100);
+            }
+        }
+        internal bool Rtx50 {
+            get {
+                return Rtx && !Integrated && Regex.IsMatch(Name, @"\bRTX\s*50[0-9]{2}",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            }
+        }
         internal string SuggestedConsole
         {
             get { return Integrated || MemoryGiB < 11 ? "series-s" : "series-x"; }

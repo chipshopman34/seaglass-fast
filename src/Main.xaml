@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Seaglass Fast 0.8.8 Hotfix 1" WindowStartupLocation="CenterScreen"
+        Title="Seaglass Fast 0.9.0" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display"
         Width="940" Height="706" MinWidth="780" MinHeight="530"
         Background="#F3F7F9" Foreground="#162C3C" UseLayoutRounding="True">
@@ -104,7 +104,7 @@
       <Image Width="39" Height="39" Source="{StaticResource Mark}"/>
       <TextBlock Text="Seaglass" FontSize="25" Foreground="White" VerticalAlignment="Center" FontWeight="SemiBold" Margin="9,0,0,2"/>
      </StackPanel>
-     <TextBlock Text="FAST   /   0.8.8 HF1" FontSize="11" Foreground="#75E1C5" FontWeight="SemiBold" Margin="6,0,0,18"/>
+     <TextBlock Text="FAST   /   0.9.0" FontSize="11" Foreground="#75E1C5" FontWeight="SemiBold" Margin="6,0,0,18"/>
      <StackPanel Name="Navigation">
       <Button Name="PlayTab" Style="{StaticResource Nav}" Content="Play"/>
       <Button Name="GraphicsTab" Style="{StaticResource Nav}" Content="Graphics"/>
@@ -202,6 +202,24 @@
       </Border>
       <Border Style="{StaticResource Card}">
        <StackPanel>
+        <TextBlock Text="City profiles  /  1440p" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock Style="{StaticResource Body}" Margin="0,4,0,10" Text="Choose the picture settings from the RTX 5080 flyover. These use DLSS and Beer RR on Series X with Use Fast. FPS limits apply before frame generation."/>
+        <StackPanel Name="CityProfiles">
+         <WrapPanel>
+          <Button Name="City0" Content="Native" Margin="0,0,8,7" ToolTip="Native 1440p, 120 FPS limit, frame generation off"/>
+          <Button Name="City1" Content="Ultra Quality" Margin="0,0,8,7" ToolTip="Ultra Quality, 120 FPS limit, frame generation off"/>
+          <Button Name="City2" Content="Native  ·  30 × 2" Margin="0,0,8,7" ToolTip="Native 1440p, 30 FPS limit with DLSS 2×"/>
+          <Button Name="City3" Content="Native  ·  uncapped × 2" Margin="0,0,8,7" ToolTip="Native 1440p, no FPS limit with DLSS 2×"/>
+          <Button Name="City4" Content="Ultra  ·  uncapped × 2" Margin="0,0,8,7" ToolTip="Ultra Quality, no FPS limit with DLSS 2×"/>
+          <Button Name="City5" Content="Ultra  ·  30 × 2 + NR" Margin="0,0,8,7" ToolTip="Ultra Quality, 30 FPS limit, DLSS 2×, one NR pass at 100% in Natural mode"/>
+         </WrapPanel>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Body}" FontSize="13" Text="Only the last profile enables Neural Rendering (NR). It requires a compatible RTX 50 GPU and a separately supplied NVIDIA runtime. Complete the first setup with NR off."/>
+       </StackPanel>
+      </Border>
+      <StackPanel Name="Editor"/>
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
         <TextBlock Text="Renderer experiments" FontSize="18" FontWeight="SemiBold"/>
         <TextBlock Style="{StaticResource Body}" Margin="0,5,0,3" Text="Applies at next launch on this PC. Try one at a time. The first four options are enabled by default."/>
         <CheckBox Name="DemandHigh" Content="Prioritize delayed rendering work" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
@@ -233,10 +251,59 @@
          <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Try preset E for DLSS Ray Reconstruction. Leave off to keep the default preset."/>
          <CheckBox Name="ExtendedQueue" Content="Extended GPU queue" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
          <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Test a longer command queue if you have spare GPU memory. It can use more VRAM and increase input latency."/>
+         <Expander Header="Startup and rendering" Margin="0,18,0,4" IsExpanded="false" FontWeight="SemiBold" Foreground="#15584E">
+          <StackPanel TextElement.FontWeight="Normal">
+           <CheckBox Name="TunedShaders" Content="RTX 50 shader tuning" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Apply the measured shader selection on GeForce RTX 50 cards. Turn it off to compare the standard path."/>
+           <CheckBox Name="RoadLighting" Content="Road lighting recovery" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Update lighting as moving traffic reveals the road surface."/>
+           <CheckBox Name="TiledPool" Content="Reuse tiled texture memory" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Reclaim free texture blocks when streaming new areas."/>
+           <CheckBox Name="StableGlass" Content="Stabilize glass reflections" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Use reflection history on glass with Beer RR."/>
+           <CheckBox Name="SunShadows" Content="Optimize sun shadows" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Use the alternative colored shadow shader on supported NVIDIA drivers."/>
+           <CheckBox Name="RtAhead" Content="Prepare ray tracing early" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Start compiling ray tracing passes while loading. The renderer can still prepare them when first needed."/>
+           <CheckBox Name="UpscalerAhead" Content="Prepare DLSS and Beer RR early" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Prepare the selected DLSS features when there is enough free video memory. This uses memory earlier in startup."/>
+           <CheckBox Name="PrepareStall" Content="Continue if pipeline loading stalls" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Let startup continue after a long pause in pipeline completions. Queued work continues in the background."/>
+           <CheckBox Name="RootPackets" Content="Batch rendering commands" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Group consecutive binding commands before the renderer processes them. The original drawing order stays intact."/>
+          </StackPanel>
+         </Expander>
+         <Expander Header="More experiments" Margin="0,18,0,4" IsExpanded="false" FontWeight="SemiBold" Foreground="#15584E">
+          <StackPanel TextElement.FontWeight="Normal">
+           <CheckBox Name="RoadLong" Content="Extended lighting history" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Use a longer filter for indirect lighting with road recovery enabled. Watch for trails."/>
+           <CheckBox Name="FastCompute" Content="Optimized fog and exposure shaders" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Try alternate fog and exposure calculations. Switch off if brightness changes unexpectedly."/>
+           <CheckBox Name="PagerChecks" Content="Extra texture residency checks" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Use the optional streaming checks. This may cost GPU time."/>
+           <CheckBox Name="PictureQueue" Content="Separate texture uploads" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Move eligible texture uploads off the graphics queue. Turn off if scenery loads late or textures flicker."/>
+           <CheckBox Name="PcHeapsQuick" Content="Speed up upload memory allocation" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Try the faster allocation path for eligible buffers. Unsupported allocations use the usual path."/>
+           <CheckBox Name="ResetLetGo" Content="Release unused render targets earlier" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Try to reclaim old targets after a display change when the GPU is idle."/>
+           <CheckBox Name="CleanPixels" Content="Clean invalid DLSS inputs" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Correct invalid color and motion values before reconstruction. This needs extra GPU time and memory."/>
+           <CheckBox Name="SteadyShadows" Content="Smooth moving sun shadows" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Try a wider sample pattern for shadow edges on supported NVIDIA cards. Requires Optimize sun shadows and may cost GPU time."/>
+           <CheckBox Name="PadTaps" Content="Keep short controller taps" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Remember quick button presses between input updates. Turn off if a press registers twice."/>
+           <CheckBox Name="RayBins" Content="Batch reflection rays" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Try both reflection shaders together with Beer RR on supported NVIDIA drivers. Turn off if reflections break up in motion."/>
+           <CheckBox Name="RoadHf1" Content="Reduce road light trails" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="Try the updated filter on moving cars and road reflections. Requires Road lighting recovery and replaces Extended lighting history while enabled."/>
+           <CheckBox Name="ThinHeadstart" Content="Start larger background jobs first" Foreground="#162C3C" FontWeight="SemiBold" VerticalContentAlignment="Center" Margin="0,14,0,0" Cursor="Hand"/>
+           <TextBlock Style="{StaticResource Body}" Margin="20,3,0,0" FontSize="13" LineHeight="18" Text="When no urgent work is waiting, alternate between the oldest job and a larger job. This keeps the GPU submission order unchanged."/>
+          </StackPanel>
+         </Expander>
         </StackPanel>
        </StackPanel>
       </Border>
-      <StackPanel Name="Editor"/>
      </StackPanel>
      <StackPanel Name="SavesPage" Visibility="Collapsed">
       <Border Style="{StaticResource Card}">

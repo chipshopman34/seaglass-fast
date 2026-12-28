@@ -35,3 +35,9 @@
 !/tests/Toggles.luau
 !/tests/TestGameplay.ps1
 !/CHANGELOG.md
+!/docs/
+!/docs/benchmarks.md
+!/docs/city-results.csv
+!/docs/native-builds.csv
+!/docs/city-day.jpg
+!/docs/city-night.jpg

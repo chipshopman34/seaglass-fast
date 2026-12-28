@@ -27,6 +27,122 @@ namespace Seaglass
         {
             foreach (string file in files) Session.Write(Path.Combine(root, file), "test");
         }
+        static void CheckCity(string root)
+        {
+            var rtx = new Gpu("NVIDIA GeForce RTX 5080", 16, false, (16UL << 16) | 2147UL);
+            var quiet = new Gpu("NVIDIA GeForce RTX 5080", 16, false, (16UL << 16) | 1692UL);
+            Expect(rtx.CanUseSun && !quiet.CanUseSun && rtx.Rtx50, "NVIDIA driver policy");
+            int n = 0;
+            foreach (var gpu in new[]{rtx, quiet, new Gpu("NVIDIA RTX 3070",8,false),
+                new Gpu("NVIDIA RTX 4070",12,false),new Gpu("AMD Radeon RX 6800",16,false),new Gpu("",0,false)}) {
+                var fresh = new Session(Path.Combine(root,"Fresh" + n++));
+                fresh.Load(gpu);
+                fresh.CheckFeatures(gpu);
+                fresh.Save();
+                var p = fresh.Options;
+                Expect(p["upscaler_mode"] == "native" && p["resolution"] == "2560x1440", "native first start " + n);
+                Expect(p["frame_generation"] == "off" && p["neural_rendering"] == "off" &&
+                    p["frame_warp"] == "off" && p["ray_reconstruction"] == "off", "optional effects start off " + n);
+                Expect((p["upscaler"] == "dlss") == gpu.Rtx, "hardware upscaler " + n);
+                Expect(File.ReadAllText(fresh.Settings).Contains("neural_rendering = off"), "persisted NR off " + n);
+                var other = new Session(fresh.Root);
+                other.Load(gpu);
+                Expect(other.Options.Serialize() == p.Serialize(), "new profile round trip " + n);
+                Expect(other.Rtx50 == gpu.Rtx50 && other.SunSupported == gpu.CanUseSun, "device checks " + n);
+            }
+            var home = Path.Combine(root,"City");
+            var state = new Session(home);
+            state.Load(rtx);
+            var engine = Path.GetDirectoryName(state.Managed);
+            var game = Path.Combine(root,"City game");
+            Fixture(game,"game_scarlett_master.exe","appdata0.rpf","data.rpf","common.rpf","levels.rpf");
+            state.Game = state.GameIn(game);
+            state.Engine = state.Managed;
+            Fixture(engine,"vodka.exe", @"shader-replace\ab5455fc6abb804f.compute.dxil");
+            Fixture(engine,Bootstrap.Runtimes);
+            Fixture(state.SavesPath,"progress");
+            var ui = new App(state,rtx);
+            var modes = new[]{"native","ultra quality","native","native","ultra quality","ultra quality"};
+            var limits = new[]{"120","120","30","uncapped","uncapped","30"};
+            for (int i=0; i<6; i++) {
+                ui.Find<Button>("City" + i).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var p = state.Options;
+                Expect(p.BeerRR && p["upscaler_mode"] == modes[i] && p["frame_rate"] == limits[i], "city " + i);
+                Expect(p["frame_generation"] == (i >= 2 ? "2x" : "off") && p["neural_rendering"] == (i == 5 ? "on" : "off"),
+                    "only one NR choice " + i);
+                if (i == 5) {
+                    Reject(()=>state.CheckFeatures(rtx),"missing NR");
+                    string nr = Path.Combine(engine,@"dlss\nvngx_dlssnr.dll");
+                    Session.Write(nr,"");
+                    Reject(()=>state.CheckFeatures(rtx),"empty NR");
+                    Session.Write(nr,"test");
+                    Reject(()=>state.CheckFeatures(new Gpu("RTX 3080",10,false)),"NR on unsupported adapter");
+                }
+                state.CheckFeatures(rtx);
+                state.Save();
+                string picture = File.ReadAllText(state.Settings);
+                Expect(picture.Contains("heat_haze = off") && picture.Contains("vignette = off") &&
+                    picture.Contains("raw_reflections = on") && picture.Contains("ray_reconstruction = on"), "common picture " + i);
+                Expect(File.ReadAllText(Path.Combine(state.SavesPath,"progress")) == "test", "does not change saves " + i);
+                foreach (var preparing in new[]{false,true}) {
+                    var env = state.Plan(preparing).EnvironmentVariables;
+                    Expect(env["LARP_RR_RAW"] == "1" && env["LARP_RR"] == "1" && env["LARP_RT"] == "hardware" &&
+                        env["LARP_RR_GLASS_MEMORY"] == "1" && env["SEAGLASS_SUN"] == "1", "lighting " + i);
+                    Expect(env["LARP_CS_CUBE_FACE"] == "1" && env["LARP_JOIN_EDGES"] == "1" &&
+                        env["LARP_NV_HEAP_DIAMOND"].StartsWith("tuned:") && env["LARP_SHADER_PROFILES"].Split(',').Length==8 &&
+                        env["LARP_COMPACT_GRAPHICS_DATA"].Split(',').Length==8, "selected shaders " + i);
+                    Expect(env["SEAGLASS_ROOT_PACKETS"] == (preparing ? null : "1") &&
+                        env["SEAGLASS_RT_AHEAD"] == (preparing ? null : "1") &&
+                        env["SEAGLASS_ROAD_LIGHTING"] == "1", "no play-only flags at preparation " + i);
+                }
+            }
+            ui.View.Close();
+            var text = File.ReadAllText(state.Settings);
+            Expect(text.Contains("neural_rendering_passes = 1x") && text.Contains("neural_rendering_detail = 100%") &&
+                text.Contains("neural_rendering_style = natural") && text.Contains("neural_rendering_strength = 80%"), "natural profile");
+            Session.Write(state.Settings,text.Replace("80%","70%"));
+            state.Load(rtx);
+            state.Save();
+            Expect(File.ReadAllText(state.Settings).Contains("neural_rendering_strength = 70%"),"keep later F10 edits");
+            var last = state.Options;
+            last.ReadPicture("[picture]\nray_reconstruction = on\n");
+            Expect(!last.BeerRR && last["ray_reconstruction"]=="on","standard when raw key absent");
+            state.SelectPreset(Profile.City(0));
+            state.Engine = Path.Combine(home,"Fast088-v2","renderer","vodka.exe");
+            state.Save();
+            state.Load(rtx);
+            Expect(state.Automatic && state.Options.BeerRR && state.Game == state.GameIn(game), "upgrade from 0.8.8 Hotfix 1");
+            state.Engine = state.Managed;
+            Fixture(Path.Combine(state.Cache,"shaders","cc"),new string('e',62));
+            Bootstrap.RecordPreparation(state,rtx);
+            Expect(Bootstrap.Prepared(state,rtx),"warm key for native");
+            state.RoadHf1 = true;
+            Expect(!Bootstrap.Prepared(state,rtx),"different road shader needs verification");
+            state.RoadHf1 = false;
+            Expect(Bootstrap.Prepared(state,rtx),"prior compatible cache survives");
+            state.TunedShaders = false;
+            Expect(!Bootstrap.Prepared(state,rtx) && state.Plan(false).EnvironmentVariables["LARP_SHADER_PROFILES"] == null, "tuning opt-out");
+            state.TunedShaders = true;
+            state.Save();
+            state.Load(new Gpu("NVIDIA RTX 4080",16,false));
+            Expect(state.Plan(true).EnvironmentVariables["LARP_SHADER_PROFILES"] == null, "other GPUs skip new shader selection");
+            state.Load(rtx);
+            state.FastCompute = true;
+            Reject(()=>state.Plan(true),"optional compute pack absent");
+            state.FastCompute = false;
+            state.Options["frame_warp"] = "on";
+            Reject(()=>state.CheckFeatures(rtx),"Frame Warp still requires a custom installation");
+            state.Options["frame_warp"] = "off";
+            state.Options["ray_reconstruction"] = "off";
+            state.Engine = Path.Combine(root,"External City","vodka.exe");
+            var folder = Path.GetDirectoryName(state.Engine);
+            Fixture(folder,"vodka.exe");
+            Fixture(folder,Bootstrap.Runtimes);
+            Directory.CreateDirectory(Path.Combine(folder,"shader-replace"));
+            var custom = state.Plan(false).EnvironmentVariables;
+            Expect(custom["LARP_SHADER_PROFILES"] == null && custom["SEAGLASS_SUN"] == null && custom["SEAGLASS_ROOT_PACKETS"] == null,
+                "custom renderer isolated");
+        }
         static void CheckProfiles(string root)
         {
             var small = new Gpu("Discrete", 8, false);
@@ -372,7 +488,7 @@ namespace Seaglass
             state.Save();
             state.Load(gpu);
             Expect(state.Automatic && state.Game == expectedGame && state.Managed == Path.Combine(home,
-                "Fast088-v2", "renderer", "vodka.exe"), "managed update keeps saved game path");
+                "Fast090-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
             state.Engine = Path.Combine(home, "Fast081-v1", "renderer", "vodka.exe");
             state.Save();
             state.Load(gpu);
@@ -536,6 +652,7 @@ namespace Seaglass
             if (Directory.Exists(root)) return 1;
             Directory.CreateDirectory(root);
             try {
+                CheckCity(root);
                 CheckProfiles(root);
                 CheckPictureSync(root);
                 CheckPlans(root);

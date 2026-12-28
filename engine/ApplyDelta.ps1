@@ -8,7 +8,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$expectedPatch = 'ba5cec909c13badb3c8e026740c7d5520c5c9426ea2184d9b5602b713b97275e'
+$expectedPatch = '23a212cedd2b011bba67249677bad5d71153cb9a92053eb44f56fbdef2c2bf23'
 $expectedManifest = 'd248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $lf = [char]10
@@ -37,8 +37,39 @@ function Assert-DeltaEntry([string]$Path, [bool]$Directory) {
 
 function Get-DeltaTarget([string]$Relative, [bool]$NewFile) {
     # No quoted names, aliases, dot components, drive letters or alternate streams.
-    if ($Relative -cne 'Cargo.lock' -and $Relative -cne 'shaders/replace/b1eb5db361c10621.compute.hlsl' -and
-        $Relative -cne 'shaders/smooth/b1eb5db361c10621.compute.hlsl' -and
+    $shaderPaths = @(
+        'crates/larp-gpu/src/clean_pixels/finite.hlsl',
+        'crates/larp-gpu/src/rrraw/pane_memory.hlsl',
+        'shaders/hustler/34fb51b8a0312e82.compute.hlsl',
+        'shaders/hustler/gi_steady.hlsli',
+        'shaders/hustler/road-hf1/34fb51b8a0312e82.compute.hlsl',
+        'shaders/hustler/road-hf1/gi_steady.hlsli',
+        'shaders/hustler/road-hf1/road_light.hlsli',
+        'shaders/hustler/road/34fb51b8a0312e82.compute.hlsl',
+        'shaders/hustler/road/road_fill.hlsli',
+        'shaders/hustler/road_light.hlsli',
+        'shaders/replace/b1eb5db361c10621.compute.hlsl',
+        'shaders/seaglass/polka/34d88edf583f3778.compute.cbvs',
+        'shaders/seaglass/polka/34d88edf583f3778.compute.hlsl',
+        'shaders/seaglass/polka/34d88edf583f3778.compute.tsrvs',
+        'shaders/seaglass/polka/34d88edf583f3778.compute.tuavs',
+        'shaders/seaglass/polka/fd46520032208bed.compute.cbvs',
+        'shaders/seaglass/polka/fd46520032208bed.compute.hlsl',
+        'shaders/seaglass/polka/fd46520032208bed.compute.srvs',
+        'shaders/seaglass/polka/fd46520032208bed.compute.tsrvs',
+        'shaders/seaglass/polka/fd46520032208bed.compute.tuavs',
+        'shaders/seaglass/ray-bins/2809db6c31de483d.compute.hlsl',
+        'shaders/seaglass/ray-bins/9d1d228b02e56a96.compute.hlsl',
+        'shaders/seaglass/ray-bins/ray_bin_offsets.hlsli',
+        'shaders/seaglass/ray-bins/view_heap_layout.hlsli',
+        'shaders/seaglass/steady/191ecaed66eea3b1.compute.hlsl',
+        'shaders/seaglass/steady/ab5455fc6abb804f.compute.hlsl',
+        'shaders/seaglass/steady/view_heap_layout.hlsli',
+        'shaders/seaglass/sun/ab5455fc6abb804f.compute.hlsl',
+        'shaders/seaglass/sun/view_heap_layout.hlsli',
+        'shaders/smooth/b1eb5db361c10621.compute.hlsl'
+    )
+    if ($Relative -cne 'Cargo.lock' -and $Relative -cnotin $shaderPaths -and
         ($Relative -cnotmatch '\A(?:apps/larp|crates/larp-(?:core|game|gpu|hle|loader|overlay|shader|ultrawide))/(?:[a-z][a-z0-9_]*/)*(?:[a-z][a-z0-9_]*\.rs|Cargo\.toml)\z' -or
         $Relative -match '(?:^|/)(?:con|nul|prn|aux|com[0-9]|lpt[0-9])(?:/|\.|$)')) {
         throw "Unexpected source path in patch: $Relative"
@@ -82,7 +113,7 @@ if ([IO.Directory]::GetFileSystemEntries($root, '.git').Length -or
     (Get-DeltaDigest ([IO.File]::ReadAllBytes($manifest))) -cne $expectedManifest) {
     throw 'Expected a fresh upstream source archive in a dedicated build folder.'
 }
-if ([IO.FileInfo]::new($patchPath).Length -gt 2MB) { throw 'Unexpected patch size.' }
+if ([IO.FileInfo]::new($patchPath).Length -gt 3MB) { throw 'Unexpected patch size.' }
 $bytes = [IO.File]::ReadAllBytes($patchPath)
 if ((Get-DeltaDigest $bytes) -cne $expectedPatch) {
     throw 'The Seaglass patch failed verification. Restore the original file with unchanged line endings.'
@@ -158,7 +189,7 @@ while ($i -lt $end) {
     if ((Get-DeltaDigest $updated -GitBlob) -cne $resultId) { throw "Result mismatch for $relative" }
     $plan.Add($relative, @{ Target = $target; New = $new; Bytes = $updated })
 }
-if ($plan.Count -ne 119) { throw 'Incomplete source patch.' }
+if ($plan.Count -ne 186) { throw 'Incomplete source patch.' }
 
 # Do not touch the extracted tree until all preimages and results check out.
 # Publish via same-directory moves to avoid following or truncating existing links.
