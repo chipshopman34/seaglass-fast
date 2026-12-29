@@ -1,31 +1,47 @@
-# Seaglass Fast 0.9.2
+# Seaglass Fast 0.9.3
 
-**Windows prerelease** &nbsp;·&nbsp; [**Download the launcher**](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.9.2/Seaglass-Fast-Testers.zip) &nbsp;·&nbsp; [Release notes](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.9.2) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Credits](NOTICE.md)
+**Windows prerelease** &nbsp;·&nbsp; [**Download the launcher**](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.9.3/Seaglass-Fast-Testers.zip) &nbsp;·&nbsp; [Release notes](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.9.3) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Credits](NOTICE.md)
 
 Seaglass Fast is a Windows launcher and renderer based on VODKA. You supply your own compatible game installation. In the game, press **F9** for performance or **F10** for graphics settings.
 
 Fresh installs start at **2560 × 1440 Native** with **frame generation, Neural Rendering (NR) and Beer RR off**. The initial FPS limit and console profile depend on the GPU. Upgrades keep your saved choices.
 
-This release adds water motion tracking for Beer RR and fixes for lamp shadows and fog. Average FPS stayed within 0.4% of 0.9.0 on our RTX 5080 city route. [Compare 0.9.2 with 0.9.0](docs/benchmarks-092.md) · [Per-run results](docs/city-092.csv)
+Seaglass 0.9.3 adds a Beer RR filter for distant lights, a fix for gaps between near and distant trees, and two loading options. You can also save a local stutter report after a session. Average FPS stayed within 1% of 0.9.2 in both city tests. [City benchmark](docs/benchmarks-093.md) · [Individual runs](docs/city-093.csv)
 
 ## Install or update
 
-1. Close the game and launcher. Extract **Seaglass-Fast-Testers.zip** to a new local folder. Open **Seaglass.exe** and check that it shows **0.9.2**.
+1. Close the game and launcher. Extract **Seaglass-Fast-Testers.zip** to a new local folder. Open **Seaglass.exe** and check that it shows **0.9.3**.
 2. Select your own compatible game folder or choose the executable. **Check files** verifies the selection without starting the game.
 3. Choose **Use Fast**, then select **Series X** or **Series S**. **Graphics** controls quality and the FPS cap. **Gameplay** has two optional switches.
 4. Leave **Neural Rendering** off for first setup. Press **Play** and review the prompt. Keep setup open while it compiles the renderer, obtains the graphics libraries and prepares shaders. **Prepare shaders** runs preparation without starting the game.
 
-**Upgrading from 0.9.0 or an earlier public release?** Seaglass keeps your saves, current profile and local cache in `%LOCALAPPDATA%\SeaglassLauncher`. Setup builds the new renderer in `Fast092-v1`. Some shaders may need to rebuild. A custom renderer stays selected until you choose **Use Fast**.
+**Upgrading from 0.9.2 or an earlier public release?** Seaglass keeps your saves, current profile and local cache in `%LOCALAPPDATA%\SeaglassLauncher`. Setup builds the new renderer in `Fast093-v1`. Some shaders may need to rebuild. A custom renderer stays selected until you choose **Use Fast**.
 
 If you have saves in a separate installation, use **Saved games → Import saves** and select that installation’s `saves` folder. Keep the originals until you verify your progress.
 
 You need your own authorized game installation, 64-bit Windows 10 or 11, .NET Framework 4.8, Windows PowerShell, curl, an x86-64-v3 CPU and a compatible DirectX 12 GPU. First setup needs internet, several GB of space and time to compile. It can take tens of minutes. Setup offers to install missing tools. If Windows requests a restart, reopen Seaglass and press **Play** after rebooting.
 
+## New in 0.9.3
+
+Open **Play → 0.9.3 options** with **Use Fast** selected. Each switch applies on the next launch. Changing picture presets leaves these switches alone.
+
+| Option | Default | What it does |
+|---|---|---|
+| Limit caching during startup | On | On systems with more than six fast cores and at least 14 GiB of dedicated VRAM, skip storing decoded zlib blocks until the world appears. Then restore the usual cache. |
+| Read ahead on repeat loads | On | Read up to 256 MiB of previously requested data in the background. The worker stops under memory pressure or when its time runs out. |
+| Stabilize distant lights | On | With Beer RR enabled, reduce isolated bright peaks before reconstruction. Turn it off if distant lamps look too dim. |
+| Close gaps in distant trees | On | Align the switch from tree meshes to distant images at High and Ultra tree detail. This is separate from the DLSS quality setting. |
+| Test a foliage depth pass | Off | Draw selected leaf silhouettes first to skip some hidden pixels. The extra draws did not show a clear speed benefit on the test PC. |
+| Filter rain motion at 2× | Off | Filter isolated streaks in motion and depth inputs for supported 2× frame generation. This leaves frame generation itself unchanged. |
+| Group stutters into a local report | Off | Save a renderer log and a timing summary when you exit. Open **Open last frame report** to see groups of long frames, including separate startup labels where available. |
+
+The report groups frames of at least 32 ms. Its counters can help investigate a hitch but cannot prove what caused it. Reports stay on your PC. Review the summary before sharing and keep the raw log private because it may contain local paths.
+
 ## New in 0.9.2
 
 The renderer changes how it schedules capped frames, prepares ray tracing and streams textures. If you change **Ray-traced sun shadows** in F10, restart the game to apply the setting.
 
-Choose **Use Fast** on the Play page, then open **Graphics → Seaglass Fast options → More experiments**. The four new switches apply the next time you launch. They stay on this PC when you change or export a graphics profile.
+Choose **Use Fast** on the Play page, then open **Graphics → Seaglass Fast options → More experiments**. The four switches added in 0.9.2 apply the next time you launch. They stay on this PC when you change or export a graphics profile.
 
 | Option | Default | What it changes |
 | --- | --- | --- |
@@ -36,7 +52,7 @@ Choose **Use Fast** on the Play page, then open **Graphics → Seaglass Fast opt
 
 The existing **Reduce road light trails** option now uses a revised vehicle shadow filter. It requires **Road lighting recovery** and takes precedence over **Extended lighting history**.
 
-**Development note** — Windows crashed with a bugcheck during local testing of an experimental parallel compute path. The cause remains unknown. This prerelease omits that path.
+**0.9.2 development note** — Windows crashed with a bugcheck during local testing of an experimental parallel compute path. The cause remains unknown. That path remains excluded.
 
 ## City profiles
 
@@ -57,7 +73,7 @@ These measurements and images come from the tuned 0.8.11 candidate for **0.9.0**
 
 ### Neural Rendering
 
-NR is optional and separate from Beer Ray Reconstruction and frame generation. **Complete first setup with NR off.** On a compatible RTX 50 system, supply a compatible, publisher-signed NVIDIA `nvngx_dlssnr.dll` in `%LOCALAPPDATA%\SeaglassLauncher\Fast092-v1\renderer\dlss` before selecting the NR profile. The launcher checks for the file. The renderer and driver determine whether it can run.
+NR is optional and separate from Beer Ray Reconstruction and frame generation. **Complete first setup with NR off.** On a compatible RTX 50 system, supply a compatible, publisher-signed NVIDIA `nvngx_dlssnr.dll` in `%LOCALAPPDATA%\SeaglassLauncher\Fast093-v1\renderer\dlss` before selecting the NR profile. The launcher checks for the file. The renderer and driver determine whether it can run.
 
 **Ultra · 30 × 2 + NR** requests one NR pass at 100%, preset A, Natural, strength 80%, detail 100%, local tone 0% and automatic skin detail. The public ZIP and automatic setup omit the NR DLL. Leave NR off if it is unavailable.
 
@@ -136,7 +152,7 @@ Under **Startup and rendering**, these options start enabled for compatible syst
 | Continue if pipeline loading stalls | Allows startup to continue after four minutes without a new completion. Background work can still cause a wait. |
 | Batch rendering commands | Groups adjacent binding commands while preserving draw order. |
 
-Under **More experiments**, only **Track moving water with Beer RR** starts checked. See the [new controls](#new-in-092) above. Other options include alternate road lighting, sun shadow, fog and exposure shaders, extra memory checks, controller tap handling and ray batching. Change one option at a time so you can identify a regression. The optional switches can change memory use, startup time or image quality.
+Under **More experiments**, only **Track moving water with Beer RR** starts checked. See the [0.9.2 controls](#new-in-092) above. Other options include alternate road lighting, sun shadow, fog and exposure shaders, extra memory checks, controller tap handling and ray batching. Change one option at a time so you can identify a regression. The optional switches can change memory use, startup time or image quality.
 
 ## Pipeline loading
 
@@ -177,7 +193,7 @@ The launcher's own state lives in `%LOCALAPPDATA%\SeaglassLauncher`. Paths stay 
 - Seaglass checks for Microsoft Visual Studio 2022 C++ Build Tools, a Windows SDK with DXC and the Rustup toolchain `1.98.1-x86_64-pc-windows-msvc`. On computers without WinGet, use Visual Studio Installer with the Desktop development with C++ workload and [Rustup](https://rustup.rs/). Install that toolchain with rustfmt and Clippy.
 - Setup downloads VODKA 0.9.1 source from the VODKA Continued mirror on git.gtahub.st at the revision in [Source.ps1](engine/Source.ps1) and checks the archive digest. It verifies the source patch and original and resulting file identifiers, then builds the modified renderer with locked Cargo dependencies. It compiles the lamp filter before building the renderer and builds the shader pack locally, including 15 Fast shadow variants. The compiler and CPU target can affect the output. The release targets x86-64-v3. Additional shader sources and declarations are part of the patch. [Assemble.ps1](engine/Assemble.ps1) builds the road, sun, reflection, fog and exposure selections locally.
 - The checked upstream runtime installer downloads Direct3D 12 Agility SDK, SDL3, DLSS, Streamline including Reflex, Ray Reconstruction, FSR and XeSS files from their publishers. Their own license terms apply. These downloads are separate from the ZIP. No game files, compiled renderer, game caches, mod menus or vendor DLLs are bundled.
-- The managed renderer lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast092-v1\renderer` with build ID `seaglass-fast-092-v1`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
+- The managed renderer lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast093-v1\renderer` with build ID `seaglass-fast-093-v1`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
 - To use a different compatible renderer, select **Browse** next to Renderer. Choose only trusted files. **Use Fast** returns to the managed installation. The Gameplay switches are inactive with custom renderers. External installations may load their own components.
 
 ## Build from source

@@ -25,6 +25,13 @@ namespace Seaglass
         internal bool StableGlass = true;
         internal bool SunShadows = true;
         internal bool RoadLong;
+        internal bool FastStream;
+        internal bool LoadAhead;
+        internal bool SteadyLights;
+        internal bool TreeHandoff;
+        internal bool FoliageDepth;
+        internal bool RainMotion;
+        internal bool HitchReport;
         internal bool FastCompute;
         internal bool PagerChecks;
         internal bool RtAhead = true;
@@ -97,6 +104,13 @@ namespace Seaglass
             WaterMotion = !startup.Contains("rr_water_motion=off");
             LimitFlares = startup.Contains("limit_flares=on");
             NightExposure = startup.Contains("night_exposure=on");
+            FastStream = !startup.Contains("fast_stream=off");
+            LoadAhead = !startup.Contains("load_ahead=off");
+            SteadyLights = !startup.Contains("steady_lights=off");
+            TreeHandoff = !startup.Contains("tree_handoff=off");
+            FoliageDepth = startup.Contains("foliage_depth=on");
+            RainMotion = startup.Contains("rain_motion=on");
+            HitchReport = startup.Contains("hitch_report=on");
             RayBins = startup.Contains("ray_bins=on");
             RoadHf1 = startup.Contains("road_hf1=on");
             ThinHeadstart = startup.Contains("thin_headstart=on");
@@ -115,7 +129,7 @@ namespace Seaglass
                 Engine = rows[0];
                 Game = rows[1];
                 // Migrate only known managed targets. Keep custom installations as selected.
-                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1", "Fast088-v1", "Fast088-v2", "Fast090-v1" }) {
+                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1", "Fast088-v1", "Fast088-v2", "Fast090-v1", "Fast092-v1" }) {
                     var previous = Path.Combine(Root, old, "renderer", "vodka.exe");
                     if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
                 }
@@ -181,6 +195,13 @@ namespace Seaglass
                 "\nrr_water_motion=" + (WaterMotion ? "on" : "off") +
                 "\nlimit_flares=" + (LimitFlares ? "on" : "off") +
                 "\nnight_exposure=" + (NightExposure ? "on" : "off") +
+                "\nfast_stream=" + (FastStream ? "on" : "off") +
+                "\nload_ahead=" + (LoadAhead ? "on" : "off") +
+                "\nsteady_lights=" + (SteadyLights ? "on" : "off") +
+                "\ntree_handoff=" + (TreeHandoff ? "on" : "off") +
+                "\nfoliage_depth=" + (FoliageDepth ? "on" : "off") +
+                "\nrain_motion=" + (RainMotion ? "on" : "off") +
+                "\nhitch_report=" + (HitchReport ? "on" : "off") +
                 "\nray_bins=" + (RayBins ? "on" : "off") +
                 "\nroad_hf1=" + (RoadHf1 ? "on" : "off") +
                 "\nthin_headstart=" + (ThinHeadstart ? "on" : "off") +
@@ -223,7 +244,7 @@ namespace Seaglass
                 throw new FileNotFoundException("Cannot find the selected " + label + " executable.");
             return full;
         }
-        internal string InstallerRoot { get { return Path.Combine(Root, "Fast092-v1"); } }
+        internal string InstallerRoot { get { return Path.Combine(Root, "Fast093-v1"); } }
         internal string Managed { get { return Path.Combine(InstallerRoot,"renderer","vodka.exe"); } }
         internal bool Automatic { get { return Engine == "" || String.Equals(Engine,Managed,StringComparison.OrdinalIgnoreCase); } }
         internal string GameIn(string directory)
@@ -306,6 +327,13 @@ namespace Seaglass
             foreach (string key in env.Keys.Cast<string>().ToArray())
                 if (Regex.IsMatch(key, @"^(LARP|VODKA|SEAGLASS)_", RegexOptions.IgnoreCase))
                     env.Remove(key);
+            if (Automatic) env["SEAGLASS_FAST_STREAM"] = FastStream && !prepare ? "1" : "0";
+            if (Automatic) env["SEAGLASS_LOAD_AHEAD"] = LoadAhead && !prepare ? "1" : "0";
+            if (Automatic) env["SEAGLASS_STEADY_LIGHTS"] = SteadyLights && !prepare ? "1" : "0";
+            if (Automatic) env["SEAGLASS_TREE_HANDOFF"] = TreeHandoff && !prepare ? "1" : "0";
+            if (Automatic) env["SEAGLASS_FOLIAGE_DEPTH"] = FoliageDepth && !prepare ? "1" : "0";
+            if (Automatic) env["SEAGLASS_RAIN_MOTION"] = RainMotion && !prepare ? "1" : "0";
+            if (Automatic) env["SEAGLASS_HITCH_REPORT"] = HitchReport && !prepare ? "1" : "0";
             env["LARP_GAME_DIR"] = game;
             env["LARP_DATA_DIR"] = Data;
             env["LARP_CACHE_DIR"] = Cache;

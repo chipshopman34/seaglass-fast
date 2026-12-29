@@ -49,6 +49,8 @@ foreach ($path in @(
     'crates\larp-gpu\src',
     'crates\larp-gpu\src\clean_pixels',
     'crates\larp-gpu\src\dlss',
+    'crates\larp-gpu\src\dlssfg\rain',
+    'crates\larp-gpu\src\draw',
     'crates\larp-gpu\src\frame',
     'crates\larp-gpu\src\host',
     'crates\larp-gpu\src\list\thin',
@@ -79,7 +81,7 @@ Write-Host 'Applying the Seaglass Fast renderer changes...'
 if ((Get-FileHash -LiteralPath "$src\scripts\get-runtimes.ps1").Hash -ne 'BA11AD8E0DF025809F53A8430F3A46BA0D16D83BB72892432857B888B22389D2') {
     throw 'Runtime installer checksum mismatch.'
 }
-if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne 'F7F730F638BE600AA92B73F2E736A4A80EAF5305C7D889D6136B0AEB660AFB22') {
+if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne '970D838459111188754752D500BB0DBFE7D1DF5812A019D17D1DA654D006B76E') {
     throw 'Cargo package lock mismatch.'
 }
 # Setup always supplies the Windows SDK compiler. Source-only checks may omit it.

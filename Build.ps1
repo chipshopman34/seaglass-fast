@@ -17,7 +17,7 @@ foreach ($part in 'Setup.ps1','Source.ps1','Toolchain.ps1','Assemble.ps1','Apply
     $shared += '/resource:' + (Join-Path $PSScriptRoot "engine\$part") + ',Seaglass.Engine.' + $part
 }
 $shared += '/resource:' + (Join-Path $PSScriptRoot 'src\FreeRoam.luau') + ',Seaglass.FreeRoam.luau'
-foreach ($name in 'App','Bootstrap','Gameplay','Profile','Gpu','Session','Saves') {
+foreach ($name in 'App','Bootstrap','Gameplay','Profile','Gpu','Session','Saves','FrameReport') {
     $shared += Join-Path $PSScriptRoot ("src\$name.cs")
 }
 $target = Join-Path $out 'Seaglass.exe'

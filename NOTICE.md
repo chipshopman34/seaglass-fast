@@ -4,6 +4,21 @@ Modified from 19 to 29 December 2026 for the Seaglass Fast community build.
 
 The Seaglass launcher, setup scripts, timing examples and original changes are offered under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE). Existing source remains subject to its applicable notices. The software is provided without warranty.
 
+## Seaglass Fast 0.9.3, 29 December 2026
+
+Thanks to wingvindev and the WingVIn and PengVIn contributors. The following references are from [WingVIn](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/README.md), [0.1.19](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/packaging/wingvin-version.txt), revision 12f49f4577ebb15386f9021e3c7775c4697507d4. The project identifies its workspace license as GPL-3.0-or-later. Seaglass adapts these ideas to its Windows D3D12 renderer, streaming system and launcher.
+
+- [Startup caching](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/crates/pengvin-hle/src/modules/dstorage/blocks.rs)
+- [Load prediction](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/crates/pengvin-hle/src/modules/dstorage/ahead.rs)
+- [Isolated highlights](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/crates/pengvin-gpu/src/external/steady.comp)
+- [Distant trees](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/crates/pengvin-game/src/tree_handoff.rs)
+- [Foliage](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/crates/pengvin-gpu/src/d3d12x/list/leaves.rs)
+- [Rain motion vectors](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/crates/pengvin-vk/src/vk/dlssg/rain.comp)
+- [Hitch grouping](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/apps/pengvin/src/diagnostics/perf/incidents.rs)
+- [Local reports](https://oak.radicle.garden/raw/rad:z3LpR11DDTA6XyYrPfBAXGt4DGCho/12f49f4577ebb15386f9021e3c7775c4697507d4/apps/pengvin/src/gui/saved_report.rs)
+
+The Windows implementation uses Seaglass’s existing Direct3D 12 path. Distant tree handling also credits Mandy and KittenSX via WingVIn. The setup adapts these changes as source patches. The ZIP does not contain a Vulkan driver, game files or proprietary runtime DLLs.
+
 ## Seaglass Fast 0.9.2, 29 December 2026
 
 This prerelease builds on Seaglass Fast 0.9.0 and the same [VODKA 0.9.1 revision](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/commit/b97d1a94dc5a3dd8f063efb51b03c734fbf9af59) by skuza and contributors. The [renderer patch](engine/seaglass.patch) contains the modified sources, shader code and tests. The [changelog](CHANGELOG.md) covers the launcher, renderer and setup changes. Earlier credits below continue to apply.

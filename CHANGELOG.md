@@ -1,5 +1,19 @@
 # Changelog
 
+## Seaglass Fast 0.9.3 · 29 December 2026
+
+Seaglass 0.9.3 adds a Beer RR filter for distant lights, a fix for gaps between near and distant trees, and two loading options. You can also save a local stutter report after a session. Average FPS stayed within 1% of 0.9.2 in both city tests.
+
+### Changes
+
+- Added a filter for isolated bright lights before Beer RR and adjusted how High and Ultra tree detail transition to distant trees.
+- Reduced temporary caching during startup on eligible PCs. Repeat loads can now read ahead using the previous session’s file access pattern.
+- Added an optional local frame report that groups long frames and lists nearby GPU, pipeline and memory activity.
+- Added optional filtering for rain motion at 2× frame generation. The experimental foliage depth pass also has its own switch. Both start off.
+- The managed installer builds in `Fast093-v1`. Upgrades keep the existing profile, saves and cache. The previous renderer folder stays in place.
+
+[City benchmark](docs/benchmarks-093.md) · [Individual runs](docs/city-093.csv)
+
 ## Seaglass Fast 0.9.2 · 29 December 2026
 
 This prerelease follows public version 0.9.0. Fresh installs still start at native 1440p with frame generation, Neural Rendering and Beer RR off.

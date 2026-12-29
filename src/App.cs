@@ -11,8 +11,8 @@ using System.Windows.Media;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.9.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.9.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.9.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.9.3.0")]
 [assembly: System.Reflection.AssemblyProduct("Seaglass Fast")]
 
 namespace Seaglass
@@ -63,6 +63,11 @@ namespace Seaglass
             Page("Play");
             foreach (var name in new[]{"Play","Graphics","Gameplay","Saves"}) Bind(name + "Tab", () => Page(name));
             Bind("PickFolder", Folder);
+            Bind("FrameReportButton", () => {
+                string report = Path.Combine(state.Root, "Last frame report.txt");
+                if (!File.Exists(report)) { Status("Enable the stutter report and finish a session first."); return; }
+                Process.Start(new ProcessStartInfo { FileName=report, UseShellExecute=true });
+            });
             Bind("Auto", () => { state.Engine = ""; ReflectEngine(); Changed(); });
             var preload = Find<CheckBox>("PreloadAll");
             var banner = Find<CheckBox>("StartupBannerOnly");
@@ -103,6 +108,13 @@ namespace Seaglass
             BindOption("WaterMotion", state.WaterMotion, on => state.WaterMotion = on);
             BindOption("LimitFlares", state.LimitFlares, on => state.LimitFlares = on);
             BindOption("NightExposure", state.NightExposure, on => state.NightExposure = on);
+            BindOption("FastStream", state.FastStream, on => state.FastStream = on);
+            BindOption("LoadAhead", state.LoadAhead, on => state.LoadAhead = on);
+            BindOption("SteadyLights", state.SteadyLights, on => state.SteadyLights = on);
+            BindOption("TreeHandoff", state.TreeHandoff, on => state.TreeHandoff = on);
+            BindOption("FoliageDepth", state.FoliageDepth, on => state.FoliageDepth = on);
+            BindOption("RainMotion", state.RainMotion, on => state.RainMotion = on);
+            BindOption("HitchReport", state.HitchReport, on => state.HitchReport = on);
             BindOption("RayBins", state.RayBins, on => state.RayBins = on);
             BindOption("RoadHf1", state.RoadHf1, on => state.RoadHf1 = on);
             BindOption("ThinHeadstart", state.ThinHeadstart, on => state.ThinHeadstart = on);
@@ -291,6 +303,7 @@ namespace Seaglass
             Find<CheckBox>("SteadyShadows").IsEnabled = state.SunSupported;
             Find<CheckBox>("RayBins").IsEnabled = state.SunSupported;
             Find<StackPanel>("FastOptions").IsEnabled = state.Automatic;
+            Find<Expander>("Extras93").IsEnabled = state.Automatic;
             if (state.Automatic) {
                 var box = Find<TextBox>("EnginePath");
                 box.Text = Bootstrap.Installed(state) ? "Seaglass Fast  /  Installed" : "Seaglass Fast  /  Automatic setup";
@@ -451,6 +464,13 @@ namespace Seaglass
                             if (!String.IsNullOrWhiteSpace(e.Data)) error = e.Data.Substring(0, Math.Min(e.Data.Length, 180));
                         };
                     }
+                    string sessionLog = null;
+                    if (info.Arguments.StartsWith("run ",StringComparison.Ordinal) && info.EnvironmentVariables["SEAGLASS_HITCH_REPORT"] == "1") {
+                        string dir = Path.Combine(state.Root, "sessions", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+                        Directory.CreateDirectory(dir);
+                        sessionLog = Path.Combine(dir, "renderer.log");
+                        info.EnvironmentVariables["LARP_LOG_FILE"] = sessionLog;
+                    }
                     if (!process.Start()) throw new IOException("Unable to start the selected program.");
                     Status(status);
                     if (full) {
@@ -463,6 +483,10 @@ namespace Seaglass
                         }
                     }
                     await Task.Run((Action)process.WaitForExit);
+                    if (sessionLog != null) {
+                        bool saved = await Task.Run(() => FrameReport.Finish(state.Root,sessionLog));
+                        if (!saved) Debug.WriteLine("No frame report produced.");
+                    }
                     if (process.ExitCode != 0)
                         throw new IOException("Stopped with exit code " + process.ExitCode + ". " + (error ?? "Check the output and retry."));
                     if (full && !ready)

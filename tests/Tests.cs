@@ -155,6 +155,7 @@ namespace Seaglass
             Fixture(folder,Bootstrap.Runtimes);
             Directory.CreateDirectory(Path.Combine(folder,"shader-replace"));
             var custom = state.Plan(false).EnvironmentVariables;
+            Expect(custom["SEAGLASS_FOLIAGE_DEPTH"] == null && custom["SEAGLASS_HITCH_REPORT"] == null, "custom renderer ignores new switches");
             Expect(custom["LARP_SHADER_PROFILES"] == null && custom["SEAGLASS_SUN"] == null && custom["SEAGLASS_ROOT_PACKETS"] == null,
                 "custom renderer isolated");
         }
@@ -528,7 +529,7 @@ namespace Seaglass
             state.Save();
             state.Load(gpu);
             Expect(state.Automatic && state.Game == expectedGame && state.Managed == Path.Combine(home,
-                "Fast092-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
+                "Fast093-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
             state.Engine = Path.Combine(home, "Fast081-v1", "renderer", "vodka.exe");
             state.Save();
             state.Load(gpu);
@@ -568,11 +569,22 @@ namespace Seaglass
             state = new Session(home);
             state.Load(gpu);
             Expect(state.Automatic && !Bootstrap.Installed(state) && state.Game == expectedGame &&
-                Bootstrap.Version == "seaglass-fast-092-v1" && File.ReadAllText(old090) == "0.9.0",
+                Bootstrap.Version == "seaglass-fast-093-v1" && File.ReadAllText(old090) == "0.9.0",
                 "upgrade from 0.9.0 leaves its renderer intact");
             Expect(state.Cache == priorCache && state.Settings == priorSettings && state.PreloadAll && !state.DemandHigh &&
                 !state.LampFence && state.WaterMotion && !state.LimitFlares && !state.NightExposure,
                 "0.9.0 retains local choices and receives new defaults");
+            state.PreloadAll = false;
+            var prior092 = Path.Combine(home,"Fast092-v1","renderer","vodka.exe");
+            Session.Write(prior092, "0.9.2");
+            Session.Write(Path.Combine(home, "paths.txt"), prior092 + "\n" + expectedGame + "\n");
+            state = new Session(home);
+            state.Load(gpu);
+            Expect(state.Automatic && !Bootstrap.Installed(state) && state.Game == expectedGame &&
+                state.Cache == priorCache && state.Settings == priorSettings &&
+                File.ReadAllText(prior092) == "0.9.2", "0.9.2 upgrade preserves saves and cache");
+            Expect(state.FastStream && state.LoadAhead && state.TreeHandoff && state.SteadyLights &&
+                !state.FoliageDepth && !state.RainMotion && !state.HitchReport, "0.9.3 defaults");
             state.PreloadAll = false;
             string custom = Path.Combine(root, "external", "Fast090-v1", "renderer", "vodka.exe");
             state.Engine = custom;
