@@ -37,6 +37,7 @@ namespace Seaglass
         internal bool CleanPixels;
         internal bool SteadyShadows;
         internal bool PadTaps;
+        internal bool LampFence, WaterMotion = true, LimitFlares, NightExposure;
         internal bool RayBins;
         internal bool RoadHf1;
         internal bool ThinHeadstart;
@@ -92,6 +93,10 @@ namespace Seaglass
             CleanPixels = startup.Contains("clean_pixels=on");
             SteadyShadows = startup.Contains("steady_shadows=on");
             PadTaps = startup.Contains("pad_taps=on");
+            LampFence = startup.Contains("lamp_tile_fence=on");
+            WaterMotion = !startup.Contains("rr_water_motion=off");
+            LimitFlares = startup.Contains("limit_flares=on");
+            NightExposure = startup.Contains("night_exposure=on");
             RayBins = startup.Contains("ray_bins=on");
             RoadHf1 = startup.Contains("road_hf1=on");
             ThinHeadstart = startup.Contains("thin_headstart=on");
@@ -109,8 +114,8 @@ namespace Seaglass
             if (rows.Length == 2) {
                 Engine = rows[0];
                 Game = rows[1];
-                // Migrate only the previous managed target. Keep custom installations as selected.
-                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1", "Fast088-v1", "Fast088-v2" }) {
+                // Migrate only known managed targets. Keep custom installations as selected.
+                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1", "Fast088-v1", "Fast088-v2", "Fast090-v1" }) {
                     var previous = Path.Combine(Root, old, "renderer", "vodka.exe");
                     if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
                 }
@@ -172,6 +177,10 @@ namespace Seaglass
                 "\nclean_pixels=" + (CleanPixels ? "on" : "off") +
                 "\nsteady_shadows=" + (SteadyShadows ? "on" : "off") +
                 "\npad_taps=" + (PadTaps ? "on" : "off") +
+                "\nlamp_tile_fence=" + (LampFence ? "on" : "off") +
+                "\nrr_water_motion=" + (WaterMotion ? "on" : "off") +
+                "\nlimit_flares=" + (LimitFlares ? "on" : "off") +
+                "\nnight_exposure=" + (NightExposure ? "on" : "off") +
                 "\nray_bins=" + (RayBins ? "on" : "off") +
                 "\nroad_hf1=" + (RoadHf1 ? "on" : "off") +
                 "\nthin_headstart=" + (ThinHeadstart ? "on" : "off") +
@@ -214,7 +223,7 @@ namespace Seaglass
                 throw new FileNotFoundException("Cannot find the selected " + label + " executable.");
             return full;
         }
-        internal string InstallerRoot { get { return Path.Combine(Root, "Fast090-v1"); } }
+        internal string InstallerRoot { get { return Path.Combine(Root, "Fast092-v1"); } }
         internal string Managed { get { return Path.Combine(InstallerRoot,"renderer","vodka.exe"); } }
         internal bool Automatic { get { return Engine == "" || String.Equals(Engine,Managed,StringComparison.OrdinalIgnoreCase); } }
         internal string GameIn(string directory)
@@ -347,6 +356,10 @@ namespace Seaglass
                 env["LARP_DSTORAGE_ZLIB_RECLAIM"] = "1";
                 env["LARP_ANISO_16"] = "1";
                 env["LARP_RR_WATER"] = "1";
+                env["LARP_LAMP_TILE_FENCE"] = LampFence ? "1" : "0";
+                env["SEAGLASS_RR_WATER_MOTION"] = p.BeerRR && WaterMotion ? "1" : "0";
+                env["SEAGLASS_LIMIT_FLARES"] = LimitFlares ? "1" : "0";
+                env["SEAGLASS_NIGHT_EXPOSURE"] = NightExposure && p["upscaler"] == "dlss" && p["ray_reconstruction"] == "off" ? "1" : "0";
                 // Leave default values unset to preserve the renderer's cache environment.
                 if (!SmoothLamps) env["LARP_SHADOW_SMOOTHING"] = "0";
                 if (SeparateHud && nvidia) env["LARP_FG_UI_ALPHA"] = "1";

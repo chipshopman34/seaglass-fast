@@ -79,7 +79,7 @@ Write-Host 'Applying the Seaglass Fast renderer changes...'
 if ((Get-FileHash -LiteralPath "$src\scripts\get-runtimes.ps1").Hash -ne 'BA11AD8E0DF025809F53A8430F3A46BA0D16D83BB72892432857B888B22389D2') {
     throw 'Runtime installer checksum mismatch.'
 }
-if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne '4C66DCB03588AEC744BDAB07D79E85AEE8BFBA4185DDAFB361E7C919292E0143') {
+if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne 'F7F730F638BE600AA92B73F2E736A4A80EAF5305C7D889D6136B0AEB660AFB22') {
     throw 'Cargo package lock mismatch.'
 }
 # Setup always supplies the Windows SDK compiler. Source-only checks may omit it.

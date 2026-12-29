@@ -8,7 +8,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$expectedPatch = '23a212cedd2b011bba67249677bad5d71153cb9a92053eb44f56fbdef2c2bf23'
+$expectedPatch = 'b9d21b3b27d62c269cc15b5ab1e5171bd5d9cd18115fc4e42387a59c9ae70801'
 $expectedManifest = 'd248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $lf = [char]10
@@ -39,6 +39,8 @@ function Get-DeltaTarget([string]$Relative, [bool]$NewFile) {
     # No quoted names, aliases, dot components, drive letters or alternate streams.
     $shaderPaths = @(
         'crates/larp-gpu/src/clean_pixels/finite.hlsl',
+        'crates/larp-gpu/src/dlss/exposure.hlsl',
+        'crates/larp-gpu/src/rr/motion.hlsl',
         'crates/larp-gpu/src/rrraw/pane_memory.hlsl',
         'shaders/hustler/34fb51b8a0312e82.compute.hlsl',
         'shaders/hustler/gi_steady.hlsli',
@@ -189,7 +191,7 @@ while ($i -lt $end) {
     if ((Get-DeltaDigest $updated -GitBlob) -cne $resultId) { throw "Result mismatch for $relative" }
     $plan.Add($relative, @{ Target = $target; New = $new; Bytes = $updated })
 }
-if ($plan.Count -ne 186) { throw 'Incomplete source patch.' }
+if ($plan.Count -ne 195) { throw 'Incomplete source patch.' }
 
 # Do not touch the extracted tree until all preimages and results check out.
 # Publish via same-directory moves to avoid following or truncating existing links.

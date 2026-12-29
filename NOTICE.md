@@ -1,8 +1,31 @@
 # Seaglass Fast source notices
 
-Modified from 19 to 28 December 2026 for the Seaglass Fast community build.
+Modified from 19 to 29 December 2026 for the Seaglass Fast community build.
 
 The Seaglass launcher, setup scripts, timing examples and original changes are offered under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE). Existing source remains subject to its applicable notices. The software is provided without warranty.
+
+## Seaglass Fast 0.9.2, 29 December 2026
+
+This prerelease builds on Seaglass Fast 0.9.0 and the same [VODKA 0.9.1 revision](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/commit/b97d1a94dc5a3dd8f063efb51b03c734fbf9af59) by skuza and contributors. The [renderer patch](engine/seaglass.patch) contains the modified sources, shader code and tests. The [changelog](CHANGELOG.md) covers the launcher, renderer and setup changes. Earlier credits below continue to apply.
+
+### Rendering and frame timing
+
+- **Frame pacing.** Seaglass extends the adaptive controller from MiB119’s VODKA proposal #2566 (`a310a04f`). The Reflex timing changes adapt `FlipWaits` from [Tequila 0.8.2](https://github.com/recompdev/tequila/releases/tag/v0.8.2) and `follow_cap` from [Mandy 2.2.4](https://git.getmandy.ch/Mandy/Mandy/releases/tag/v2.2.4).
+- **Ray tracing.** Small geometry queries draw on Ibn_razzi’s work in [VODKA Continued #340](https://git.gtahub.st/ClemEsBot1/vodka-continued/pulls/340). The lamp structure address and sun shadow restart changes adapt DKSuspect’s work in [Suspect Native 3.1.1](https://github.com/DKSus17/Suspect/releases/tag/v3.1.1) (`f4a069e3` and `8c40eb0d`).
+- **Water and startup.** Recompdev and the [Tequila 0.8.2 contributors](https://github.com/recompdev/tequila/releases/tag/v0.8.2) informed the Beer RR water guides, additional driving shader pairs and optional retention of graphics pipelines. The water path also builds on the Beer and Larp More Better work credited below.
+
+### Lighting and shaders
+
+The following changes were adapted on 29 December 2026 under [GPL-3.0-or-later](LICENSE).
+
+- **Lamp shadows and fog.** Recompdev’s Tequila changes supply the [ordering of indirect lamp shadow reads](https://github.com/recompdev/tequila/commit/a73389094c1e7e597573f4b230195f368c80e57f) and [shared fog depth synchronization](https://github.com/recompdev/tequila/commit/1f8eb01c3a72523350b1613217eaa5e50dfae336).
+- **Vehicle shadow recovery.** The optional road filter adapts foliage history from [808squigg’s Fidelity Hustler 10](https://git.gtahub.st/808squigg/Fidelity/commit/09f0495d8590100f7bd96014f6d6ba9e0dd4751c), after TrustNo1, pixzl and Volteone/Darner. The check for contact shadows uses [recompdev’s Tequila probe change](https://github.com/recompdev/tequila/commit/097534cbed5bb26648cbcac9b324bef2202b4c6e). The [earlier filter credits](#vehicle-shadow-recovery) still apply.
+- **DLSS exposure.** OreoFR and the Mandy contributors supplied the [exposure shader](https://git.getmandy.ch/Mandy/Mandy/commit/58435e150cc17b2c8e5987953f5e52452855e618), [brightness measurement](https://git.getmandy.ch/Mandy/Mandy/commit/df8f94dca76eb056b06afdea41f18068b79cc169) and [preset selection](https://git.getmandy.ch/Mandy/Mandy/commit/762249e28cace3a27c781b1f074482639c69f8bb). Seaglass limits this option to DLSS Super Resolution model K with ray reconstruction off.
+- **Lens flares.** The optional resolution adjustment adapts [Ememas07’s Tequila change](https://github.com/recompdev/tequila/commit/34b3c5cc402f21846fdb72992622c19e0f27037e), which credits Larp More Better, neon-flamingo and wbkepler’s issue #129.
+
+### Other work reviewed
+
+[Darner #1351](https://git.gtahub.st/TrustNo1/Darner/pulls/1351) informed the review of worker scheduling and parallel compute. This release omits the experimental parallel compute path. Darner’s native timing estimator, texture relocation and parked-object visibility logic, and the full NVIDIA op98 path from [VODKA Continued #737](https://git.gtahub.st/ClemEsBot1/vodka-continued/pulls/737) depend on other renderer infrastructure and are outside this release.
 
 ## Seaglass Fast 0.9.0, 28 December 2026
 

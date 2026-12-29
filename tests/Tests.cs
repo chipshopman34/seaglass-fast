@@ -32,6 +32,11 @@ namespace Seaglass
             var rtx = new Gpu("NVIDIA GeForce RTX 5080", 16, false, (16UL << 16) | 2147UL);
             var quiet = new Gpu("NVIDIA GeForce RTX 5080", 16, false, (16UL << 16) | 1692UL);
             Expect(rtx.CanUseSun && !quiet.CanUseSun && rtx.Rtx50, "NVIDIA driver policy");
+            string workers = Environment.ProcessorCount >= 16 ? "8" : "6";
+            Expect(Profile.UseEightWorkers(rtx,16) && !Profile.UseEightWorkers(rtx,15) &&
+                !Profile.UseEightWorkers(new Gpu("RTX 5070",12,false),32) &&
+                !Profile.UseEightWorkers(new Gpu("RTX 4080",16,false),32) &&
+                !Profile.UseEightWorkers(new Gpu("RTX 5080",16,true),32), "eight worker hardware boundary");
             int n = 0;
             foreach (var gpu in new[]{rtx, quiet, new Gpu("NVIDIA RTX 3070",8,false),
                 new Gpu("NVIDIA RTX 4070",12,false),new Gpu("AMD Radeon RX 6800",16,false),new Gpu("",0,false)}) {
@@ -44,6 +49,7 @@ namespace Seaglass
                 Expect(p["frame_generation"] == "off" && p["neural_rendering"] == "off" &&
                     p["frame_warp"] == "off" && p["ray_reconstruction"] == "off", "optional effects start off " + n);
                 Expect((p["upscaler"] == "dlss") == gpu.Rtx, "hardware upscaler " + n);
+                Expect(p["workers"] == (gpu.Rtx50 ? workers : "6"), "worker suggestion " + n);
                 Expect(File.ReadAllText(fresh.Settings).Contains("neural_rendering = off"), "persisted NR off " + n);
                 var other = new Session(fresh.Root);
                 other.Load(gpu);
@@ -62,6 +68,10 @@ namespace Seaglass
             Fixture(engine,Bootstrap.Runtimes);
             Fixture(state.SavesPath,"progress");
             var ui = new App(state,rtx);
+            foreach (var button in new[]{"Fast","Double","Suggested"}) {
+                ui.Find<Button>(button).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Expect(state.Options["workers"] == workers, "worker suggestion for " + button);
+            }
             var modes = new[]{"native","ultra quality","native","native","ultra quality","ultra quality"};
             var limits = new[]{"120","120","30","uncapped","uncapped","30"};
             for (int i=0; i<6; i++) {
@@ -86,6 +96,9 @@ namespace Seaglass
                 Expect(File.ReadAllText(Path.Combine(state.SavesPath,"progress")) == "test", "does not change saves " + i);
                 foreach (var preparing in new[]{false,true}) {
                     var env = state.Plan(preparing).EnvironmentVariables;
+                    Expect(env["LARP_SUBRENDER_WORKERS"] == workers, "city workers " + i);
+                    Expect(env["LARP_LAMP_TILE_FENCE"] == "0" && env["SEAGLASS_RR_WATER_MOTION"] == "1" &&
+                        env["SEAGLASS_LIMIT_FLARES"] == "0" && env["SEAGLASS_NIGHT_EXPOSURE"] == "0", "Beer RR defaults " + i);
                     Expect(env["LARP_RR_RAW"] == "1" && env["LARP_RR"] == "1" && env["LARP_RT"] == "hardware" &&
                         env["LARP_RR_GLASS_MEMORY"] == "1" && env["SEAGLASS_SUN"] == "1", "lighting " + i);
                     Expect(env["LARP_CS_CUBE_FACE"] == "1" && env["LARP_JOIN_EDGES"] == "1" &&
@@ -108,10 +121,12 @@ namespace Seaglass
             last.ReadPicture("[picture]\nray_reconstruction = on\n");
             Expect(!last.BeerRR && last["ray_reconstruction"]=="on","standard when raw key absent");
             state.SelectPreset(Profile.City(0));
+            state.Options["workers"] = "5";
             state.Engine = Path.Combine(home,"Fast088-v2","renderer","vodka.exe");
             state.Save();
             state.Load(rtx);
             Expect(state.Automatic && state.Options.BeerRR && state.Game == state.GameIn(game), "upgrade from 0.8.8 Hotfix 1");
+            Expect(state.Options["workers"] == "5", "saved worker override survives hardware suggestion");
             state.Engine = state.Managed;
             Fixture(Path.Combine(state.Cache,"shaders","cc"),new string('e',62));
             Bootstrap.RecordPreparation(state,rtx);
@@ -244,6 +259,7 @@ namespace Seaglass
             var rtx = new Gpu("GeForce RTX 5080",16,false);
             var p = rr.Options;
             Expect(!p.BeerRR && !p.Picture("").Contains("raw_reflections") && rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "0", "normal renderer stays stock");
+            Expect(rr.Plan(false).EnvironmentVariables["SEAGLASS_RR_WATER_MOTION"] == "0", "no water motion without Beer RR");
             p["ray_reconstruction"] = "beer rr";
             p.CheckReflections(true,rtx);
             Reject(()=>p.CheckReflections(true, new Gpu("Radeon RX 7600 XT",16,false)), "RTX only");
@@ -351,6 +367,26 @@ namespace Seaglass
             state.Options["ray_reconstruction"] = "beer rr";
             state.Save();
             var picture = File.ReadAllText(state.Settings);
+            foreach (var mode in Enumerable.Range(0,16)) {
+                state.LampFence = (mode & 1) != 0;
+                state.WaterMotion = (mode & 2) != 0;
+                state.LimitFlares = (mode & 4) != 0;
+                state.NightExposure = (mode & 8) != 0;
+                state.Save();
+                var loaded = new Session(state.Root);
+                loaded.Load(gpu);
+                foreach (var rr in new[]{"off","on","beer rr"}) {
+                    loaded.Options["ray_reconstruction"] = rr;
+                    foreach (var prepare in new[]{true,false}) {
+                        var env = loaded.Plan(prepare).EnvironmentVariables;
+                        Expect(env["LARP_LAMP_TILE_FENCE"] == (state.LampFence ? "1" : "0") &&
+                            env["SEAGLASS_RR_WATER_MOTION"] == (state.WaterMotion && rr == "beer rr" ? "1" : "0") &&
+                            env["SEAGLASS_LIMIT_FLARES"] == (state.LimitFlares ? "1" : "0") &&
+                            env["SEAGLASS_NIGHT_EXPOSURE"] == (state.NightExposure && rr == "off" ? "1" : "0"),
+                            "lighting choices " + mode + " RR=" + rr + " prepare=" + prepare);
+                    }
+                }
+            }
             foreach (var mode in Enumerable.Range(0,64)) {
                 state.LampStability = (mode & 1) != 0;
                 state.ProtectShadows = (mode & 2) != 0;
@@ -381,14 +417,18 @@ namespace Seaglass
             Expect(normal["LARP_DLSS_BIAS_MASK"] == null && normal["LARP_RR_PRESET"] == null, "inactive RR leaves driver defaults");
             state.Options["upscaler"] = "fsr";
             Expect(state.Plan(false).EnvironmentVariables["LARP_FG_UI_ALPHA"] == null, "non-NVIDIA plan ignores HUD switch");
+            Expect(state.Plan(false).EnvironmentVariables["SEAGLASS_NIGHT_EXPOSURE"] == "0", "night exposure requires DLSS");
             state.Options["upscaler"] = "dlss";
             state.Options["ray_reconstruction"] = "on";
             Fixture(engine,"custom.exe");
             state.Engine = Path.Combine(engine,"custom.exe");
-            var external = state.Plan(false).EnvironmentVariables;
-            foreach (string key in new[]{"LARP_DLSS_BIAS_MASK","LARP_LOCAL_SHADOW_ISOLATION","LARP_RR_PRESET",
-                "LARP_SHADOW_SMOOTHING","LARP_FG_UI_ALPHA","SEAGLASS_EXTENDED_QUEUE"})
-                Expect(external[key] == null, "custom renderer ignores " + key);
+            foreach (var prepare in new[]{true,false}) {
+                var external = state.Plan(prepare).EnvironmentVariables;
+                foreach (string key in new[]{"LARP_DLSS_BIAS_MASK","LARP_LOCAL_SHADOW_ISOLATION","LARP_RR_PRESET",
+                    "LARP_SHADOW_SMOOTHING","LARP_FG_UI_ALPHA","SEAGLASS_EXTENDED_QUEUE","LARP_LAMP_TILE_FENCE",
+                    "SEAGLASS_RR_WATER_MOTION","SEAGLASS_LIMIT_FLARES","SEAGLASS_NIGHT_EXPOSURE"})
+                    Expect(external[key] == null, "custom renderer ignores " + key);
+            }
         }
         static void CheckGameplay(string root)
         {
@@ -488,7 +528,7 @@ namespace Seaglass
             state.Save();
             state.Load(gpu);
             Expect(state.Automatic && state.Game == expectedGame && state.Managed == Path.Combine(home,
-                "Fast090-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
+                "Fast092-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
             state.Engine = Path.Combine(home, "Fast081-v1", "renderer", "vodka.exe");
             state.Save();
             state.Load(gpu);
@@ -522,8 +562,19 @@ namespace Seaglass
             Expect(state.Cache == priorCache && state.Settings == priorSettings && state.PreloadAll && !state.DemandHigh,
                 "0.8.8 hotfix keeps cache, settings and startup choices");
             Expect(File.Exists(Path.Combine(oldDir, "vodka.exe")), "previous renderer preserved");
+            var old090 = Path.Combine(home,"Fast090-v1","renderer","vodka.exe");
+            Session.Write(old090, "0.9.0");
+            Session.Write(Path.Combine(home, "paths.txt"), old090 + "\n" + expectedGame + "\n");
+            state = new Session(home);
+            state.Load(gpu);
+            Expect(state.Automatic && !Bootstrap.Installed(state) && state.Game == expectedGame &&
+                Bootstrap.Version == "seaglass-fast-092-v1" && File.ReadAllText(old090) == "0.9.0",
+                "upgrade from 0.9.0 leaves its renderer intact");
+            Expect(state.Cache == priorCache && state.Settings == priorSettings && state.PreloadAll && !state.DemandHigh &&
+                !state.LampFence && state.WaterMotion && !state.LimitFlares && !state.NightExposure,
+                "0.9.0 retains local choices and receives new defaults");
             state.PreloadAll = false;
-            string custom = Path.Combine(root, "external", "Fast088-v1", "renderer", "vodka.exe");
+            string custom = Path.Combine(root, "external", "Fast090-v1", "renderer", "vodka.exe");
             state.Engine = custom;
             state.Save();
             state.Load(gpu);
@@ -594,7 +645,7 @@ namespace Seaglass
         static void CheckSaves(string root)
         {
             const string slot = @"1111111111111111\11111111-2222-3333-4444-555555555555\SARC0001~aaaaaaaaaaaaaaaa\v1";
-            string live = Path.Combine(root,"live"), parent = Path.Combine(root,"copies");
+            string live = Path.Combine(root,"live"), parent = Path.Combine(root,"bak");
             string file = Path.Combine(slot,"0");
             Fixture(live,file,Path.Combine(slot,"manifest"));
             var copy = Saves.Backup(live,parent);
@@ -613,12 +664,13 @@ namespace Seaglass
             var session = new Session(Path.Combine(root,"ui"));
             var ui = new App(session,new Gpu("Example RTX adapter",16,false));
             foreach (var name in new[]{"PreloadAll","StartupBannerOnly", "Traffic", "Police", "DemandHigh", "DeferredClose",
-                "ReuseRtSizes", "SkipEmpty", "TightVram", "LampStability", "ProtectShadows", "SmoothLamps", "RrPresetE", "SeparateHud", "ExtendedQueue"}) {
+                "ReuseRtSizes", "SkipEmpty", "TightVram", "LampStability", "ProtectShadows", "SmoothLamps", "RrPresetE", "SeparateHud", "ExtendedQueue",
+                "LampFence", "WaterMotion", "LimitFlares", "NightExposure"}) {
                 var option = ui.Find<CheckBox>(name);
                 bool optimized = new[] { "DemandHigh", "DeferredClose", "ReuseRtSizes", "SkipEmpty",
-                    "LampStability", "ProtectShadows", "SmoothLamps" }.Contains(name);
+                    "LampStability", "ProtectShadows", "SmoothLamps", "WaterMotion" }.Contains(name);
                 Expect(option.IsChecked == optimized, "default " + name);
-                option.IsChecked = name != "LampStability" && name != "ProtectShadows" && name != "SmoothLamps";
+                option.IsChecked = name != "LampStability" && name != "ProtectShadows" && name != "SmoothLamps" && name != "WaterMotion";
                 option.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
             }
             foreach (string name in new[]{"Play","Graphics","Gameplay","Saves"}) {
@@ -637,8 +689,11 @@ namespace Seaglass
             Expect(restored.DemandHigh && restored.DeferredClose && restored.ReuseRtSizes && restored.SkipEmpty && restored.TightVram, "experiments stored on this PC");
             Expect(!restored.LampStability && !restored.ProtectShadows && !restored.SmoothLamps &&
                 restored.RrPresetE && restored.SeparateHud && restored.ExtendedQueue, "Fast options persist across preset and restart");
+            Expect(restored.LampFence && !restored.WaterMotion && restored.LimitFlares && restored.NightExposure,
+                "lighting controls survive a preset and restart");
             string profile = File.ReadAllText(session.Preset);
-            foreach (string flag in new[]{"tight_vram","smooth_lamps","lamp_stability","protect_shadows","rr_preset_e","separate_hud","extended_queue"})
+            foreach (string flag in new[]{"tight_vram","smooth_lamps","lamp_stability","protect_shadows","rr_preset_e","separate_hud","extended_queue",
+                "lamp_tile_fence","rr_water_motion","limit_flares","night_exposure"})
                 Expect(!profile.Contains(flag), "local setting outside shared profile " + flag);
             ui.Find<ComboBox>("ConsoleChoice").SelectedIndex = 1;
             var summary = ui.Find<TextBlock>("Summary").Text;

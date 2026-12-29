@@ -1,5 +1,30 @@
 # Changelog
 
+## Seaglass Fast 0.9.2 · 29 December 2026
+
+This prerelease follows public version 0.9.0. Fresh installs still start at native 1440p with frame generation, Neural Rendering and Beer RR off.
+
+[View the 1440p comparison with 0.9.0](docs/benchmarks-092.md) and [the eight timed passes](docs/city-092.csv). Average FPS was effectively unchanged in both modes.
+
+### Graphics
+
+- Choose **Use Fast → Graphics → Seaglass Fast options → More experiments** for [four new controls](README.md#new-in-092). Water tracking starts checked and only runs with Beer RR and water reflections. The streetlight shadow wait, smaller flares and measured exposure for DLSS K are opt-in. Measured exposure requires ray reconstruction off.
+- **Reduce road light trails** uses a revised vehicle shadow filter with new checks for foliage and indirect light. It remains optional.
+- Correct the ray tracing address used for lamp shadows. Changes to **Ray-traced sun shadows** take effect after a restart. The fog shader waits for shared depth values before reading them.
+
+### Renderer and startup
+
+- Adaptive frame pacing starts enabled for FPS limits up to 120. With Reflex enabled and the game consistently reaching its cap, the renderer can wait before sampling input.
+- New profiles and presets use eight render workers on RTX 50 systems with at least 16 GiB of reported video memory and 16 logical processors. Other systems start with six. Saved and imported profiles retain their worker count.
+- Prefer quick builds for the top-level ray tracing structure, keep small geometry queries in local storage and reuse decoder scratch space for consecutive matching inputs.
+- Combine duplicate buffer requests, release discarded textures outside a shared lock and skip cleanup when enough space is free. Startup now recognizes eleven more driving shader pairs within the existing preparation budget.
+
+Windows reported a bugcheck during local development. The cause remains unknown. The experimental parallel compute path tested at the time was removed from this prerelease.
+
+### Upgrade
+
+Extract the new launcher in a fresh folder and choose **Use Fast**. Setup builds the renderer under `%LOCALAPPDATA%\SeaglassLauncher\Fast092-v1`. Saves, profiles and the local cache stay in place. Some shaders may need to rebuild. See [installation instructions](README.md#install-or-update) and [source credits](NOTICE.md).
+
 ## Seaglass Fast 0.9.0 · 28 December 2026
 
 This pre-release combines the 0.8.9, 0.8.10 and tuned 0.8.11 development builds. The previous public version was 0.8.8 Hotfix 1.

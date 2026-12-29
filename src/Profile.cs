@@ -62,13 +62,19 @@ namespace Seaglass
                 data[key] = value;
             }
         }
-        internal Profile()
+        internal static bool UseEightWorkers(Gpu gpu, int logicalProcessors)
+        {
+            return gpu.Rtx50 && gpu.MemoryGiB >= 16 && logicalProcessors >= 16;
+        }
+        internal Profile(Gpu gpu = null)
         {
             foreach (var f in Fields) data[f.Key] = f.Choices[0];
+            // Hardware suggestions apply only when creating a preset. Saved profiles own their worker count.
+            if (gpu != null && UseEightWorkers(gpu, Environment.ProcessorCount)) data["workers"] = "8";
         }
-        internal static Profile Fast(bool doubled)
+        internal static Profile Fast(bool doubled, Gpu gpu = null)
         {
-            var p = new Profile();
+            var p = new Profile(gpu);
             p["frame_rate"] = doubled ? "144" : "120";
             if (doubled) p["frame_generation"] = "2x";
             return p;
@@ -94,10 +100,10 @@ namespace Seaglass
             "neural_rendering_strength = 80%", "neural_rendering_detail = 100%",
             "neural_rendering_local_tone = 0%", "neural_rendering_skin_detail = auto"
         };
-        internal static Profile City(int choice)
+        internal static Profile City(int choice, Gpu gpu = null)
         {
             if (choice < 0 || choice > 5) throw new ArgumentOutOfRangeException("choice");
-            var p = Fast(false);
+            var p = Fast(false, gpu);
             p.cityPicture = true;
             p["ray_reconstruction"] = "beer rr";
             if (choice == 1 || choice >= 4) p["upscaler_mode"] = "ultra quality";
@@ -110,7 +116,7 @@ namespace Seaglass
         }
         internal static Profile Suggested(Gpu gpu)
         {
-            var p = new Profile();
+            var p = new Profile(gpu);
             p["console"] = gpu.SuggestedConsole;
             bool small = p["console"] == "series-s";
             if (small) p["resolution"] = "1920x1080";

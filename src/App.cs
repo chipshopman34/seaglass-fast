@@ -11,8 +11,8 @@ using System.Windows.Media;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.9.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.9.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.9.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.9.2.0")]
 [assembly: System.Reflection.AssemblyProduct("Seaglass Fast")]
 
 namespace Seaglass
@@ -99,6 +99,10 @@ namespace Seaglass
             BindOption("CleanPixels", state.CleanPixels, on => state.CleanPixels = on);
             BindOption("SteadyShadows", state.SteadyShadows, on => state.SteadyShadows = on);
             BindOption("PadTaps", state.PadTaps, on => state.PadTaps = on);
+            BindOption("LampFence", state.LampFence, on => state.LampFence = on);
+            BindOption("WaterMotion", state.WaterMotion, on => state.WaterMotion = on);
+            BindOption("LimitFlares", state.LimitFlares, on => state.LimitFlares = on);
+            BindOption("NightExposure", state.NightExposure, on => state.NightExposure = on);
             BindOption("RayBins", state.RayBins, on => state.RayBins = on);
             BindOption("RoadHf1", state.RoadHf1, on => state.RoadHf1 = on);
             BindOption("ThinHeadstart", state.ThinHeadstart, on => state.ThinHeadstart = on);
@@ -107,14 +111,14 @@ namespace Seaglass
             Bind("UseFastGameplay", () => { state.Engine = ""; ReflectEngine(); Changed(); });
             Bind("PickEngine", () => Pick(true));
             Bind("PickGame", () => Pick(false));
-            Bind("Fast", () => Apply(Profile.Fast(false)));
-            Bind("Double", () => Apply(Profile.Fast(true)));
+            Bind("Fast", () => Apply(Profile.Fast(false, device)));
+            Bind("Double", () => Apply(Profile.Fast(true, device)));
             Bind("Suggested", () => Apply(Profile.Suggested(device)));
             for (int i = 0; i < 6; i++) {
                 int choice = i;
                 Bind("City" + i, () => {
                     if (!state.Automatic) throw new InvalidOperationException("Choose Use Fast on the Play page for the city profiles.");
-                    var p = Profile.City(choice);
+                    var p = Profile.City(choice, device);
                     p.CheckReflections(true, device);
                     if (choice == 5 && !device.Rtx50 && device.Name != "Unknown GPU")
                         throw new InvalidOperationException("The NR profile requires compatible RTX 50 hardware.");
