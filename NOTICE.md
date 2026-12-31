@@ -1,8 +1,28 @@
 # Seaglass Fast source notices
 
-Modified from 19 to 29 December 2026 for the Seaglass Fast community build.
+Modified from 19 to 31 December 2026 for the Seaglass Fast community build.
 
 The Seaglass launcher, setup scripts, timing examples and original changes are offered under the GNU General Public License, version 3 or later. See [LICENSE](LICENSE). Existing source remains subject to its applicable notices. The software is provided without warranty.
+
+## Seaglass Fast 0.9.9, 31 December 2026
+
+Seaglass contributors adapted the work below on 30 and 31 December 2026, following the public 0.9.3 release. The [renderer patch](engine/seaglass.patch) targets the same [VODKA 0.9.1 source revision](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/commit/b97d1a94dc5a3dd8f063efb51b03c734fbf9af59) by skuza and contributors. Earlier notices and the authors' original copyrights continue to apply.
+
+### Graphics and command recording
+
+- [Tequila 1.0.0](https://github.com/recompdev/tequila/releases/tag/v1.0.0) by recompdev, Xmarc and contributors, GPL-3.0-or-later. Seaglass adapted the Classic renderer's worker wake accounting, ray tracing scratch planning, geometry indexing, shader wait limits, histogram and lighting work. The [Neural Rendering encoder](https://github.com/recompdev/tequila/blob/v1.0.0/crates/larp-gpu/src/dlss/nr/shader.hlsl) informed the single source read used when the SDR image and model have the same dimensions. [MagdalenaBaie's contribution](https://github.com/recompdev/tequila/pull/392) informed callback scheduling and storage reuse. See [Tequila's upstream credits](https://github.com/recompdev/tequila/blob/v1.0.0/ATTRIBUTION.md).
+- [Larp More Better](https://github.com/larp-more-better/larp-more-better/commit/8e9044a022072158ce0f7ff0b7ecd2151727cf10) and Tequila, GPL-3.0-or-later. The pause menu exit command draws on LMB 0.9.1's `native_pause` and script events. The background release of completed GPU submissions draws on LMB 0.6.3's `completion_reaper.rs`.
+- SavageCore and the [EngineHook 3.3 contributors](https://git.gtahub.st/SavageCore/EngineHook/releases/tag/3.3), revision `0cbed3c879ae`, GPL-3.0-or-later. The CPU visibility routines adapt `batch_list_fill`, `occlusion_raster` and the associated site tables. EngineHook credits Larp More Better for the sixteen-sample occlusion approach. EngineHook's recording priorities and binding cache also informed Seaglass. The optional PS5 Pro graphics profile uses the differences between the Series X and PS5 Pro columns of [EngineHook's profile table](https://git.gtahub.st/SavageCore/EngineHook/src/commit/d20f72b5db71021bd06d26a671716975557bd8e2/crates/enginehook-settings/src/profiles_table.rs). See [EngineHook's notices](https://git.gtahub.st/SavageCore/EngineHook/src/commit/d20f72b5db71021bd06d26a671716975557bd8e2/NOTICE).
+- lixonik's VODKA Continued proposals [#982](https://git.gtahub.st/ClemEsBot1/vodka-continued/pulls/982) and [#985](https://git.gtahub.st/ClemEsBot1/vodka-continued/pulls/985) informed vertex and stencil state reuse and command list submission.
+
+### Streaming, shadows and reflections
+
+- The BCPack strip decoder adapts [leoH967's VodkaReborn](https://github.com/leoH967/VodkaReborn/tree/77be9e05e2aa3c7d65cad78033734c59eebbf79d/crates/larp-formats/src/bcpack) and jaxe's work in VGLALALA/vodka-rdna at `5564fcdb`, GPL-3.0-or-later. Synthetic test streams and reference results are credited to wish131400 (LarpCity #1855) via [SergeAx](https://github.com/SergeAx/vodka/blob/f099b08011fc508d6c58969e36fb8616b28046ce/crates/larp-formats/src/bcpack.rs#L50-L62).
+- [WingVIn 0.1.21](https://git.gtahub.st/wingvindev/WingVIn-Download/releases/tag/0.1.21) and [VIctory Bogdy 3.4](https://victorybogdy.xyz/git/victory-bogdy/victory-bogdy/releases/tag/v3.4.0) informed memory pressure controls and texture streaming.
+- The local light shaders use [EngineHook's fallback visibility idea](https://git.gtahub.st/SavageCore/EngineHook/commit/5d3fec2b7a8dda261a1db96d9ae6e2093413d716) and [Anachronic's full-tile shadow tests](https://git.gtahub.st/LITH/anachronic/src/tag/v1.0.4/game/crates/fidelity-shader/tests/local_shadow_reductions.rs). The reflection changes draw on [Anachronic 1.0.4](https://git.gtahub.st/LITH/anachronic/src/tag/v1.0.4/game/crates/larp-shader/src/emit/sites/table/08e50a381bf0a55d.rs), which credits ZakME and Pina Colada's work in Larp More Better #459.
+- Thanks to TrustNo1, Zenka and the Darner contributors for the references on [geometry input reuse](https://git.gtahub.st/TrustNo1/Darner/pulls/1364), [Ray Reconstruction input lifetimes](https://git.gtahub.st/TrustNo1/Darner/commit/fdfb78aaa351fa39962f83850fea6b89679ccfdc) and [matching mirror and main views](https://git.gtahub.st/TrustNo1/Darner/commit/badc8740c1806a3507acb2b7bef0d5e07097dd33). DKSus17's [Suspect 3.2.0](https://github.com/DKSus17/Suspect/releases/tag/v3.2.0) identified the affected glass shader via ka1qux's Clancy revision `905af51`.
+
+The local city comparison used [VIrage 1.0.0](https://github.com/VIrage-bench/VIrage/releases/tag/v1.0.0) with the EngineHook city route. The benchmark runtime, game data and user profiles are separate from this source distribution.
 
 ## Seaglass Fast 0.9.3, 29 December 2026
 

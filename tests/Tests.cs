@@ -27,6 +27,63 @@ namespace Seaglass
         {
             foreach (string file in files) Session.Write(Path.Combine(root, file), "test");
         }
+        static void CheckDefaultPlan(Session state)
+        {
+            // A previous launcher's environment must not silently enable visual overrides.
+            string[] keys = { "LARP_RR", "LARP_RR_RAW", "LARP_RR_RAW_TITLE", "LARP_NEURAL_RENDERING",
+                "LARP_FRAME_GENERATION", "LARP_UPSCALER", "LARP_UPSCALER_SCALE", "DARNER_RR",
+                "SEAGLASS_ADAPTIVE_1440", "SEAGLASS_VRS_DIAG" };
+            var prior = keys.Select(k => Environment.GetEnvironmentVariable(k)).ToArray();
+            try {
+                foreach (string key in keys) Environment.SetEnvironmentVariable(key, "1");
+                foreach (bool prepare in new[]{false,true}) {
+                    var env = state.Plan(prepare).EnvironmentVariables;
+                    foreach (string key in keys) {
+                        string expected = (prepare && key == "LARP_RR_RAW") || key == "SEAGLASS_ADAPTIVE_1440" ? "0" : null;
+                        Expect(env[key] == expected, "clean native plan ignores inherited " + key + " prepare=" + prepare);
+                    }
+                    Expect(env["LARP_RESOLUTION"] == "2560x1440", "native resolution");
+                    Expect(env["SEAGLASS_VRAM_GUARD"] == (prepare ? "0" : "1") &&
+                        env["SEAGLASS_WARM_CALLBACKS"] == (prepare ? "0" : "1") &&
+                        env["LARP_PIPELINE_WAIT_MS"] == (prepare ? "500" : "8") &&
+                        env["SEAGLASS_RTX50_GLASS_GUARD"] == "0", "startup defaults");
+                    if (!prepare) Expect(env["LARP_CARRIERS"] == "1" && env["SEAGLASS_SCHED"] == "1",
+                        "managed recording and scheduling");
+                }
+            } finally {
+                for (int i=0; i<keys.Length; i++) Environment.SetEnvironmentVariable(keys[i],prior[i]);
+            }
+        }
+        static void CheckPro(Session state, Gpu gpu)
+        {
+            var pro = Profile.Parse(Profile.Ps5Pro().Serialize());
+            Expect(pro.IsPs5Pro && pro.RendererConsole == "series-x", "PS5 Pro uses the Series X base");
+            Expect(pro["ray_reconstruction"] == "off" && pro["neural_rendering"] == "off" &&
+                pro["frame_generation"] == "off" && pro["upscaler_mode"] == "native", "PS5 Pro graphics defaults");
+            var previous = Profile.Native(gpu);
+            Session.Write(state.Settings, "[picture]\nmotion_blur_scale = 0.5\n[untested]\nbvh_quality = high\n; user note\n");
+            for (int i=0; i<2; i++) {
+                state.SelectPreset(pro);
+                state.Save();
+                state.Load(gpu);
+                var rows = File.ReadAllLines(state.Settings);
+                foreach (string row in new[]{"motion_blur_scale = 1.5","bvh_quality = ultra","rt_local_shadows = high",
+                    "scaling_mode = 1/1","raw_reflections = off","ray_reconstruction = off","neural_rendering = off"})
+                    Expect(rows.Count(line => line == row) == 1, "apply PS5 Pro once " + row);
+                Expect(state.Options.IsPs5Pro && state.Plan(false).Arguments.Contains("--console series-x ") &&
+                    state.Plan(true).Arguments.EndsWith("--console series-x"), "PS5 Pro selection survives restart");
+            }
+            Session.Write(state.Settings, File.ReadAllText(state.Settings).Replace("motion_blur_scale = 1.5","motion_blur_scale = 0.75"));
+            state.RefreshPicture();
+            state.Save();
+            Expect(File.ReadAllText(state.Settings).Contains("motion_blur_scale = 0.75"),"PS5 Pro keeps later F10 edits");
+            state.SelectPreset(previous);
+            state.Save();
+            string restored = File.ReadAllText(state.Settings);
+            Expect(restored.Contains("motion_blur_scale = 0.5") && restored.Contains("bvh_quality = high") &&
+                restored.Contains("; user note") && !restored.Contains("rt_local_shadows = high"),
+                "leaving PS5 Pro restores prior overrides");
+        }
         static void CheckCity(string root)
         {
             var rtx = new Gpu("NVIDIA GeForce RTX 5080", 16, false, (16UL << 16) | 2147UL);
@@ -50,7 +107,10 @@ namespace Seaglass
                     p["frame_warp"] == "off" && p["ray_reconstruction"] == "off", "optional effects start off " + n);
                 Expect((p["upscaler"] == "dlss") == gpu.Rtx, "hardware upscaler " + n);
                 Expect(p["workers"] == (gpu.Rtx50 ? workers : "6"), "worker suggestion " + n);
-                Expect(File.ReadAllText(fresh.Settings).Contains("neural_rendering = off"), "persisted NR off " + n);
+                var settings = File.ReadAllLines(fresh.Settings);
+                foreach (string row in new[]{"scaling_mode = 1/1", "upscaler_mode = native", "draw_scale = 100%",
+                    "ray_reconstruction = off", "raw_reflections = off", "neural_rendering = off", "frame_generation = off"})
+                    Expect(settings.Count(line => line == row) == 1, "first run " + n + " writes " + row);
                 var other = new Session(fresh.Root);
                 other.Load(gpu);
                 Expect(other.Options.Serialize() == p.Serialize(), "new profile round trip " + n);
@@ -67,40 +127,48 @@ namespace Seaglass
             Fixture(engine,"vodka.exe", @"shader-replace\ab5455fc6abb804f.compute.dxil");
             Fixture(engine,Bootstrap.Runtimes);
             Fixture(state.SavesPath,"progress");
+            CheckDefaultPlan(state);
+            state.VramGuard = state.WarmCallbacks = state.QuickVariants = false;
+            state.GlassGuard = true;
+            state.Save();
+            state.Load(rtx);
+            var customStartup = state.Plan(false).EnvironmentVariables;
+            Expect(customStartup["SEAGLASS_VRAM_GUARD"] == "0" && customStartup["SEAGLASS_WARM_CALLBACKS"] == "0" &&
+                customStartup["LARP_PIPELINE_WAIT_MS"] == "500" && customStartup["SEAGLASS_RTX50_GLASS_GUARD"] == "1",
+                "startup overrides survive a restart");
+            state.VramGuard = state.WarmCallbacks = state.QuickVariants = true;
+            state.GlassGuard = false;
+            CheckPro(state,rtx);
             var ui = new App(state,rtx);
             foreach (var button in new[]{"Fast","Double","Suggested"}) {
                 ui.Find<Button>(button).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Expect(state.Options["workers"] == workers, "worker suggestion for " + button);
+                Expect(state.Options["ray_reconstruction"] == "off" && state.Options["neural_rendering"] == "off",
+                    button + " keeps RR and NR opt-in");
             }
             var modes = new[]{"native","ultra quality","native","native","ultra quality","ultra quality"};
             var limits = new[]{"120","120","30","uncapped","uncapped","30"};
             for (int i=0; i<6; i++) {
                 ui.Find<Button>("City" + i).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 var p = state.Options;
-                Expect(p.BeerRR && p["upscaler_mode"] == modes[i] && p["frame_rate"] == limits[i], "city " + i);
-                Expect(p["frame_generation"] == (i >= 2 ? "2x" : "off") && p["neural_rendering"] == (i == 5 ? "on" : "off"),
-                    "only one NR choice " + i);
-                if (i == 5) {
-                    Reject(()=>state.CheckFeatures(rtx),"missing NR");
-                    string nr = Path.Combine(engine,@"dlss\nvngx_dlssnr.dll");
-                    Session.Write(nr,"");
-                    Reject(()=>state.CheckFeatures(rtx),"empty NR");
-                    Session.Write(nr,"test");
-                    Reject(()=>state.CheckFeatures(new Gpu("RTX 3080",10,false)),"NR on unsupported adapter");
-                }
+                Expect(p["upscaler_mode"] == modes[i] && p["frame_rate"] == limits[i], "city " + i);
+                Expect(p["frame_generation"] == (i >= 2 ? "2x" : "off") &&
+                    p["neural_rendering"] == "off" && p["ray_reconstruction"] == "off", "city effects " + i);
                 state.CheckFeatures(rtx);
                 state.Save();
                 string picture = File.ReadAllText(state.Settings);
                 Expect(picture.Contains("heat_haze = off") && picture.Contains("vignette = off") &&
-                    picture.Contains("raw_reflections = on") && picture.Contains("ray_reconstruction = on"), "common picture " + i);
+                    picture.Contains("raw_reflections = off") && picture.Contains("ray_reconstruction = off") &&
+                    picture.Contains("neural_rendering = off"), "common picture " + i);
                 Expect(File.ReadAllText(Path.Combine(state.SavesPath,"progress")) == "test", "does not change saves " + i);
                 foreach (var preparing in new[]{false,true}) {
                     var env = state.Plan(preparing).EnvironmentVariables;
                     Expect(env["LARP_SUBRENDER_WORKERS"] == workers, "city workers " + i);
-                    Expect(env["LARP_LAMP_TILE_FENCE"] == "0" && env["SEAGLASS_RR_WATER_MOTION"] == "1" &&
-                        env["SEAGLASS_LIMIT_FLARES"] == "0" && env["SEAGLASS_NIGHT_EXPOSURE"] == "0", "Beer RR defaults " + i);
-                    Expect(env["LARP_RR_RAW"] == "1" && env["LARP_RR"] == "1" && env["LARP_RT"] == "hardware" &&
-                        env["LARP_RR_GLASS_MEMORY"] == "1" && env["SEAGLASS_SUN"] == "1", "lighting " + i);
+                    Expect(env["LARP_LAMP_TILE_FENCE"] == "0" && env["SEAGLASS_RR_WATER_MOTION"] == "0" &&
+                        env["SEAGLASS_LIMIT_FLARES"] == "0" && env["SEAGLASS_NIGHT_EXPOSURE"] == "0", "city defaults " + i);
+                    Expect(env["LARP_RR_RAW"] == (preparing ? "0" : null) && env["LARP_RR"] == null &&
+                        env["LARP_RR_GLASS_MEMORY"] == null && env["LARP_RT"] == "hardware" &&
+                        env["SEAGLASS_SUN"] == "1", "lighting " + i);
                     Expect(env["LARP_CS_CUBE_FACE"] == "1" && env["LARP_JOIN_EDGES"] == "1" &&
                         env["LARP_NV_HEAP_DIAMOND"].StartsWith("tuned:") && env["LARP_SHADER_PROFILES"].Split(',').Length==8 &&
                         env["LARP_COMPACT_GRAPHICS_DATA"].Split(',').Length==8, "selected shaders " + i);
@@ -110,17 +178,48 @@ namespace Seaglass
                 }
             }
             ui.View.Close();
+            var optedIn = Profile.City(0,rtx);
+            optedIn["neural_rendering"] = "on";
+            state.SelectPreset(optedIn);
+            Reject(()=>state.CheckFeatures(rtx),"missing NR");
+            string nr = Path.Combine(engine,@"dlss\nvngx_dlssnr.dll");
+            Session.Write(nr,"");
+            Reject(()=>state.CheckFeatures(rtx),"empty NR");
+            Session.Write(nr,"test");
+            Reject(()=>state.CheckFeatures(new Gpu("RTX 3080",10,false)),"NR on unsupported adapter");
+            state.CheckFeatures(rtx);
+            state.Save();
             var text = File.ReadAllText(state.Settings);
+            Expect(text.Contains("neural_rendering = on") && text.Contains("raw_reflections = off") &&
+                text.Contains("ray_reconstruction = off"), "NR opt-in is independent of Beer RR");
             Expect(text.Contains("neural_rendering_passes = 1x") && text.Contains("neural_rendering_detail = 100%") &&
                 text.Contains("neural_rendering_style = natural") && text.Contains("neural_rendering_strength = 80%"), "natural profile");
             Session.Write(state.Settings,text.Replace("80%","70%"));
             state.Load(rtx);
             state.Save();
             Expect(File.ReadAllText(state.Settings).Contains("neural_rendering_strength = 70%"),"keep later F10 edits");
+            var fromMenu = File.ReadAllText(state.Settings)
+                .Replace("neural_rendering = on","neural_rendering = off")
+                .Replace("raw_reflections = off","raw_reflections = on")
+                .Replace("ray_reconstruction = off","ray_reconstruction = on")
+                .Replace("scaling_mode = 1/1", "scaling_mode = 3/4\nresolution = 3840x2160");
+            Session.Write(state.Settings, fromMenu);
+            state.RefreshPicture();
+            Expect(state.Options.BeerRR && state.Options["neural_rendering"] == "off" &&
+                state.Options["resolution"] == "2560x1440", "read F10 opt-in without replacing launcher resolution");
+            state.Save();
+            Expect(File.ReadAllText(state.Settings).Contains("scaling_mode = 3/4"), "keep manual F10 scaling");
+            state.SelectPreset(Profile.Native(rtx));
+            state.Save();
+            string reset = File.ReadAllText(state.Settings);
+            Expect(reset.Contains("scaling_mode = 1/1") && !reset.Contains("scaling_mode = 3/4") &&
+                reset.Contains("raw_reflections = off") && reset.Contains("neural_rendering = off"),
+                "native preset restores 1:1 with optional effects off");
             var last = state.Options;
             last.ReadPicture("[picture]\nray_reconstruction = on\n");
             Expect(!last.BeerRR && last["ray_reconstruction"]=="on","standard when raw key absent");
             state.SelectPreset(Profile.City(0));
+            state.Options["ray_reconstruction"] = "beer rr";
             state.Options["workers"] = "5";
             state.Engine = Path.Combine(home,"Fast088-v2","renderer","vodka.exe");
             state.Save();
@@ -259,7 +358,7 @@ namespace Seaglass
             Fixture(rrBin, "vodka.exe", "SDL3.dll", @"D3D12\D3D12Core.dll", @"dlss\nvngx_dlss.dll", @"streamline\sl.interposer.dll");
             var rtx = new Gpu("GeForce RTX 5080",16,false);
             var p = rr.Options;
-            Expect(!p.BeerRR && !p.Picture("").Contains("raw_reflections") && rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "0", "normal renderer stays stock");
+            Expect(!p.BeerRR && !p.Picture("").Contains("raw_reflections") && rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == null, "normal renderer stays stock");
             Expect(rr.Plan(false).EnvironmentVariables["SEAGLASS_RR_WATER_MOTION"] == "0", "no water motion without Beer RR");
             p["ray_reconstruction"] = "beer rr";
             p.CheckReflections(true,rtx);
@@ -271,10 +370,14 @@ namespace Seaglass
             Expect(picture.Contains("ray_reconstruction = on") && picture.Contains("raw_reflections = on") &&
                 !picture.Contains("rr_raw") && picture.Contains("mode = auto"), "picture maps raw correctly");
             Expect(Profile.Parse(p.Serialize()).BeerRR,"Beer RR profile roundtrip");
-            Expect(rr.Plan(true).EnvironmentVariables["LARP_RR_RAW"] == "1" &&
-                rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "1", "same shader selection in preparation and play");
+            var preparing = rr.Plan(true).EnvironmentVariables;
+            Expect(preparing["LARP_RR_RAW"] == "1" && preparing["LARP_RR"] == "1" &&
+                preparing["LARP_UPSCALER"] == "dlss", "prepare raw material for Beer RR");
             var beer = rr.Plan(false).EnvironmentVariables;
-            Expect(beer["LARP_UPSCALER"] == "dlss" && beer["LARP_RR"] == "1", "lock the RR pair together during gameplay");
+            Expect(beer["LARP_UPSCALER"] == null && beer["LARP_RR"] == null && beer["LARP_RR_RAW"] == null,
+                "F10 owns interactive RR and upscaler settings");
+            Expect(beer["LARP_RR_GLASS_MEMORY"] == "1" && beer["SEAGLASS_RR_WATER_MOTION"] == "1",
+                "Beer RR lighting enabled on request");
             Expect(beer["LARP_DSTORAGE_STORE_ZLIB"] == "0" && beer["LARP_DSTORAGE_ZLIB_RECLAIM"] == "1" &&
                 beer["LARP_ANISO_16"] == "1" && beer["LARP_RR_WATER"] == "1", "managed graphics and storage options");
             Expect(a.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == null &&
@@ -288,7 +391,7 @@ namespace Seaglass
             rr.Engine = rr.Managed;
             p["ray_reconstruction"] = "on";
             Expect(!p.BeerRR && !p.Picture(picture).Contains("raw_reflections") && p.Picture(picture).Contains("ray_reconstruction = on") &&
-                rr.Plan(false).EnvironmentVariables["LARP_RR_RAW"] == "0" && rr.Plan(false).EnvironmentVariables["LARP_RR"] == null,"standard RR restores material shader");
+                rr.Plan(true).EnvironmentVariables["LARP_RR_RAW"] == "0" && rr.Plan(false).EnvironmentVariables["LARP_RR"] == null,"standard RR restores material shader");
             p["ray_reconstruction"] = "off";
             Expect(p.Picture(picture).Contains("ray_reconstruction = off") && !p.Picture(picture).Contains("raw_reflections"), "disable all RR");
             foreach (var console in new[]{"series-x","series-s"}) {
@@ -400,7 +503,8 @@ namespace Seaglass
                 loaded.Load(gpu);
                 foreach (var prepare in new[]{true,false}) {
                     var env = loaded.Plan(prepare).EnvironmentVariables;
-                    Expect(env["LARP_RR_RAW"] == "1" && env["LARP_RR"] == "1" && env["LARP_UPSCALER"] == "dlss" &&
+                    Expect(env["LARP_RR_RAW"] == (prepare ? "1" : null) && env["LARP_RR"] == (prepare ? "1" : null) &&
+                        env["LARP_UPSCALER"] == (prepare ? "dlss" : null) && loaded.Options.BeerRR &&
                         loaded.Options["frame_generation"] == "off" && env["LARP_RESOLUTION"] == "2560x1440", "preserve native Beer RR");
                     Expect(env["LARP_DLSS_BIAS_MASK"] == (state.LampStability ? null : "legacy") &&
                         env["LARP_LOCAL_SHADOW_ISOLATION"] == (state.ProtectShadows ? null : "0") &&
@@ -529,7 +633,7 @@ namespace Seaglass
             state.Save();
             state.Load(gpu);
             Expect(state.Automatic && state.Game == expectedGame && state.Managed == Path.Combine(home,
-                "Fast093-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
+                "Fast099-v1", "renderer", "vodka.exe"), "managed update keeps saved game path");
             state.Engine = Path.Combine(home, "Fast081-v1", "renderer", "vodka.exe");
             state.Save();
             state.Load(gpu);
@@ -569,7 +673,7 @@ namespace Seaglass
             state = new Session(home);
             state.Load(gpu);
             Expect(state.Automatic && !Bootstrap.Installed(state) && state.Game == expectedGame &&
-                Bootstrap.Version == "seaglass-fast-093-v1" && File.ReadAllText(old090) == "0.9.0",
+                Bootstrap.Version == "seaglass-fast-099-v1" && File.ReadAllText(old090) == "0.9.0",
                 "upgrade from 0.9.0 leaves its renderer intact");
             Expect(state.Cache == priorCache && state.Settings == priorSettings && state.PreloadAll && !state.DemandHigh &&
                 !state.LampFence && state.WaterMotion && !state.LimitFlares && !state.NightExposure,
@@ -585,7 +689,28 @@ namespace Seaglass
                 File.ReadAllText(prior092) == "0.9.2", "0.9.2 upgrade preserves saves and cache");
             Expect(state.FastStream && state.LoadAhead && state.TreeHandoff && state.SteadyLights &&
                 !state.FoliageDepth && !state.RainMotion && !state.HitchReport, "0.9.3 defaults");
+            Expect(state.VramGuard && state.WarmCallbacks && state.QuickVariants && !state.GlassGuard,
+                "0.9.9 load control defaults");
             state.PreloadAll = false;
+            var prior093 = Path.Combine(home,"Fast093-v1","renderer","vodka.exe");
+            Session.Write(prior093, "0.9.3");
+            Fixture(state.SavesPath,"progress");
+            Fixture(state.Cache,@"pipelines\known-pipelines.bin");
+            state.Engine = prior093;
+            state.Options["ray_reconstruction"] = "beer rr";
+            state.Options["neural_rendering"] = "on";
+            state.Save();
+            string previousPicture = File.ReadAllText(state.Settings);
+            state = new Session(home);
+            state.Load(new Gpu("RTX 5080",16,false));
+            Expect(state.Automatic && !Bootstrap.Installed(state) && state.Game == expectedGame &&
+                state.Cache == priorCache && state.Settings == priorSettings &&
+                File.ReadAllText(prior093) == "0.9.3" && File.ReadAllText(Path.Combine(state.SavesPath,"progress")) == "test" &&
+                File.ReadAllText(Path.Combine(state.Cache,@"pipelines\known-pipelines.bin")) == "test", "0.9.3 upgrade preserves data");
+            Expect(state.Options.BeerRR && state.Options["neural_rendering"] == "on" &&
+                File.ReadAllText(state.Settings) == previousPicture, "0.9.3 upgrade keeps opted-in graphics");
+            state.Options["ray_reconstruction"] = "off";
+            state.Options["neural_rendering"] = "off";
             string custom = Path.Combine(root, "external", "Fast090-v1", "renderer", "vodka.exe");
             state.Engine = custom;
             state.Save();

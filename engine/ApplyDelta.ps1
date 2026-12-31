@@ -8,7 +8,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$expectedPatch = '695860bab6abac7617b798dfc9b15cc4c033a58f4253945876c1c71db800aac6'
+$expectedPatch = '0b144d1cfef2a0fe1b109ef4b34cc847b14c93f22478f922f5f5ece0227ad201'
 $expectedManifest = 'd248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $lf = [char]10
@@ -38,8 +38,10 @@ function Assert-DeltaEntry([string]$Path, [bool]$Directory) {
 function Get-DeltaTarget([string]$Relative, [bool]$NewFile) {
     # No quoted names, aliases, dot components, drive letters or alternate streams.
     $shaderPaths = @(
+        'crates/larp-gpu/src/adaptive_mask.hlsl',
         'crates/larp-gpu/src/clean_pixels/finite.hlsl',
         'crates/larp-gpu/src/dlss/exposure.hlsl',
+        'crates/larp-gpu/src/dlss/nr/shader.hlsl',
         'crates/larp-gpu/src/dlss/steady.hlsl',
         'crates/larp-gpu/src/dlssfg/rain.hlsl',
         'crates/larp-gpu/src/rr/motion.hlsl',
@@ -52,16 +54,84 @@ function Get-DeltaTarget([string]$Relative, [bool]$NewFile) {
         'shaders/hustler/road/34fb51b8a0312e82.compute.hlsl',
         'shaders/hustler/road/road_fill.hlsli',
         'shaders/hustler/road_light.hlsli',
+        'shaders/replace/002e93a6cc2aa355.compute.hlsl',
+        'shaders/replace/07c93bfb77fecebb.compute.hlsl',
+        'shaders/replace/08e50a381bf0a55d.compute.hlsl',
+        'shaders/replace/0e64f14fae060d04.compute.hlsl',
+        'shaders/replace/0fa0a1fcb90a8d21.compute.hlsl',
+        'shaders/replace/117143a278e9a631.compute.cbvs',
+        'shaders/replace/117143a278e9a631.compute.hlsl',
+        'shaders/replace/117143a278e9a631.compute.srvs',
+        'shaders/replace/117143a278e9a631.compute.tsrvs',
+        'shaders/replace/117143a278e9a631.compute.tuavs',
+        'shaders/replace/19acd330dacc8f32.pixel.cbvs',
+        'shaders/replace/19acd330dacc8f32.pixel.hlsl',
+        'shaders/replace/19acd330dacc8f32.pixel.tsrvs',
+        'shaders/replace/1cd9bc634417a981.pixel.cbvs',
+        'shaders/replace/1cd9bc634417a981.pixel.hlsl',
+        'shaders/replace/1cd9bc634417a981.pixel.srvs',
+        'shaders/replace/1cd9bc634417a981.pixel.tsrvs',
+        'shaders/replace/2da4beb386509b77.compute.cbvs',
+        'shaders/replace/2da4beb386509b77.compute.hlsl',
+        'shaders/replace/2da4beb386509b77.compute.srvs',
+        'shaders/replace/2da4beb386509b77.compute.tsrvs',
+        'shaders/replace/2da4beb386509b77.compute.tuavs',
+        'shaders/replace/2dc364df5d3278b8.compute.hlsl',
+        'shaders/replace/488b12f581b37bfc.compute.cbvs',
+        'shaders/replace/488b12f581b37bfc.compute.hlsl',
+        'shaders/replace/488b12f581b37bfc.compute.srvs',
+        'shaders/replace/488b12f581b37bfc.compute.tsrvs',
+        'shaders/replace/488b12f581b37bfc.compute.tuavs',
+        'shaders/replace/48e74d16cbfa45e3.pixel.cbvs',
+        'shaders/replace/48e74d16cbfa45e3.pixel.hlsl',
+        'shaders/replace/48e74d16cbfa45e3.pixel.srvs',
+        'shaders/replace/48e74d16cbfa45e3.pixel.tsrvs',
+        'shaders/replace/4e816e1ef600ddcf.compute.hlsl',
+        'shaders/replace/577248728544d74b.compute.cbvs',
+        'shaders/replace/577248728544d74b.compute.hlsl',
+        'shaders/replace/577248728544d74b.compute.srvs',
+        'shaders/replace/577248728544d74b.compute.tsrvs',
+        'shaders/replace/577248728544d74b.compute.tuavs',
+        'shaders/replace/6d7fe7745ab9c6d8.compute.hlsl',
+        'shaders/replace/8bbcbda6008eaa37.compute.cbvs',
+        'shaders/replace/8bbcbda6008eaa37.compute.hlsl',
+        'shaders/replace/8bbcbda6008eaa37.compute.srvs',
+        'shaders/replace/8bbcbda6008eaa37.compute.tsrvs',
+        'shaders/replace/8bbcbda6008eaa37.compute.tuavs',
+        'shaders/replace/915ed81ea580a276.compute.cbvs',
+        'shaders/replace/915ed81ea580a276.compute.hlsl',
+        'shaders/replace/915ed81ea580a276.compute.srvs',
+        'shaders/replace/915ed81ea580a276.compute.tsrvs',
+        'shaders/replace/915ed81ea580a276.compute.tuavs',
+        'shaders/replace/96ccb14ef981fd85.compute.hlsl',
+        'shaders/replace/982f3cccd5c04294.compute.cbvs',
+        'shaders/replace/982f3cccd5c04294.compute.hlsl',
+        'shaders/replace/982f3cccd5c04294.compute.srvs',
+        'shaders/replace/982f3cccd5c04294.compute.tsrvs',
+        'shaders/replace/982f3cccd5c04294.compute.tuavs',
+        'shaders/replace/a9a0b814cd938ec0.pixel.cbvs',
+        'shaders/replace/a9a0b814cd938ec0.pixel.hlsl',
+        'shaders/replace/a9a0b814cd938ec0.pixel.srvs',
+        'shaders/replace/a9a0b814cd938ec0.pixel.tsrvs',
         'shaders/replace/b1eb5db361c10621.compute.hlsl',
+        'shaders/replace/d9978c76c746d809.compute.cbvs',
+        'shaders/replace/d9978c76c746d809.compute.hlsl',
+        'shaders/replace/d9978c76c746d809.compute.srvs',
+        'shaders/replace/d9978c76c746d809.compute.tsrvs',
+        'shaders/replace/d9978c76c746d809.compute.tuavs',
+        'shaders/replace/dbdbf36298727135.compute.hlsl',
+        'shaders/replace/fd46520032208bed.compute.cbvs',
+        'shaders/replace/fd46520032208bed.compute.hlsl',
+        'shaders/replace/fd46520032208bed.compute.srvs',
+        'shaders/replace/fd46520032208bed.compute.tsrvs',
+        'shaders/replace/fd46520032208bed.compute.tuavs',
+        'shaders/replace/gather_classified.hlsli',
+        'shaders/replace/gather_classified_burst.hlsli',
+        'shaders/replace/tiled_lighting.hlsli',
         'shaders/seaglass/polka/34d88edf583f3778.compute.cbvs',
         'shaders/seaglass/polka/34d88edf583f3778.compute.hlsl',
         'shaders/seaglass/polka/34d88edf583f3778.compute.tsrvs',
         'shaders/seaglass/polka/34d88edf583f3778.compute.tuavs',
-        'shaders/seaglass/polka/fd46520032208bed.compute.cbvs',
-        'shaders/seaglass/polka/fd46520032208bed.compute.hlsl',
-        'shaders/seaglass/polka/fd46520032208bed.compute.srvs',
-        'shaders/seaglass/polka/fd46520032208bed.compute.tsrvs',
-        'shaders/seaglass/polka/fd46520032208bed.compute.tuavs',
         'shaders/seaglass/ray-bins/2809db6c31de483d.compute.hlsl',
         'shaders/seaglass/ray-bins/9d1d228b02e56a96.compute.hlsl',
         'shaders/seaglass/ray-bins/ray_bin_offsets.hlsli',
@@ -74,7 +144,7 @@ function Get-DeltaTarget([string]$Relative, [bool]$NewFile) {
         'shaders/smooth/b1eb5db361c10621.compute.hlsl'
     )
     if ($Relative -cne 'Cargo.lock' -and $Relative -cnotin $shaderPaths -and
-        ($Relative -cnotmatch '\A(?:apps/larp|crates/larp-(?:core|game|gpu|hle|loader|overlay|shader|ultrawide))/(?:[a-z][a-z0-9_]*/)*(?:[a-z][a-z0-9_]*\.rs|Cargo\.toml)\z' -or
+        ($Relative -cnotmatch '\A(?:apps/larp|crates/larp-(?:core|formats|game|gpu|hle|loader|overlay|shader|ultrawide))/(?:[a-z][a-z0-9_]*/)*(?:[a-z][a-z0-9_]*\.rs|Cargo\.toml)\z' -or
         $Relative -match '(?:^|/)(?:con|nul|prn|aux|com[0-9]|lpt[0-9])(?:/|\.|$)')) {
         throw "Unexpected source path in patch: $Relative"
     }
@@ -117,7 +187,7 @@ if ([IO.Directory]::GetFileSystemEntries($root, '.git').Length -or
     (Get-DeltaDigest ([IO.File]::ReadAllBytes($manifest))) -cne $expectedManifest) {
     throw 'Expected a fresh upstream source archive in a dedicated build folder.'
 }
-if ([IO.FileInfo]::new($patchPath).Length -gt 3MB) { throw 'Unexpected patch size.' }
+if ([IO.FileInfo]::new($patchPath).Length -gt 8MB) { throw 'Unexpected patch size.' }
 $bytes = [IO.File]::ReadAllBytes($patchPath)
 if ((Get-DeltaDigest $bytes) -cne $expectedPatch) {
     throw 'The Seaglass patch failed verification. Restore the original file with unchanged line endings.'
@@ -193,7 +263,7 @@ while ($i -lt $end) {
     if ((Get-DeltaDigest $updated -GitBlob) -cne $resultId) { throw "Result mismatch for $relative" }
     $plan.Add($relative, @{ Target = $target; New = $new; Bytes = $updated })
 }
-if ($plan.Count -ne 207) { throw 'Incomplete source patch.' }
+if ($plan.Count -ne 315) { throw 'Incomplete source patch.' }
 
 # Do not touch the extracted tree until all preimages and results check out.
 # Publish via same-directory moves to avoid following or truncating existing links.

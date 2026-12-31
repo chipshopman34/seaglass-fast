@@ -46,7 +46,7 @@ namespace Seaglass
                     }
                     entries[row[0]] = row;
                 }
-                var text = new StringBuilder("Seaglass 0.9.3   /   Frame report\r\n");
+                var text = new StringBuilder("Seaglass 0.9.9   /   Frame report\r\n");
                 text.AppendLine("Frames of at least 32 ms are grouped into bursts. Timings can overlap.");
                 text.AppendLine("These counters show work around a hitch. They cannot prove its cause.");
                 if (entries.Count == 0) text.AppendLine("No reportable bursts were logged in this run.");

@@ -45,6 +45,9 @@ if (!(Test-Path -LiteralPath "$src\launcher\src\vram-model.json" -PathType Leaf)
 # The source archive is verified before extraction. No paths come from patch headers here.
 foreach ($path in @(
     'apps\larp\src\run',
+    'apps\larp\src\run\visibility',
+    'apps\larp\src\subrender',
+    'crates\larp-formats\src\bcpack',
     'crates\larp-core\src',
     'crates\larp-gpu\src',
     'crates\larp-gpu\src\clean_pixels',
@@ -81,7 +84,7 @@ Write-Host 'Applying the Seaglass Fast renderer changes...'
 if ((Get-FileHash -LiteralPath "$src\scripts\get-runtimes.ps1").Hash -ne 'BA11AD8E0DF025809F53A8430F3A46BA0D16D83BB72892432857B888B22389D2') {
     throw 'Runtime installer checksum mismatch.'
 }
-if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne '970D838459111188754752D500BB0DBFE7D1DF5812A019D17D1DA654D006B76E') {
+if ((Get-FileHash -LiteralPath "$src\Cargo.lock").Hash -ne 'DAEF62BE40B9F4408E15A970444AC1C2B967ACF09EF481A8AFA25E05A555302B') {
     throw 'Cargo package lock mismatch.'
 }
 # Setup always supplies the Windows SDK compiler. Source-only checks may omit it.

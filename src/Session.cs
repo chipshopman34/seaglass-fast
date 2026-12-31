@@ -14,6 +14,9 @@ namespace Seaglass
         internal string Engine = "", Game = "";
         internal Profile Options = new Profile();
         Profile loadedPicture;
+        // A preset clears loadedPicture, but keep the applied Pro state until its graphics overrides are restored.
+        bool installedPro, fractionalTitleScale;
+        internal bool VramGuard = true, WarmCallbacks = true, QuickVariants = true, GlassGuard;
         // Local startup preferences survive preset changes without altering shared profiles.
         internal bool PreloadAll, StartupBannerOnly;
         internal bool DemandHigh = true, DeferredClose = true, ReuseRtSizes = true, SkipEmpty = true, TightVram, ExtendedQueue;
@@ -104,6 +107,10 @@ namespace Seaglass
             WaterMotion = !startup.Contains("rr_water_motion=off");
             LimitFlares = startup.Contains("limit_flares=on");
             NightExposure = startup.Contains("night_exposure=on");
+            VramGuard = !startup.Contains("vram_guard=off");
+            WarmCallbacks = !startup.Contains("warm_callbacks=off");
+            QuickVariants = !startup.Contains("quick_variants=off");
+            GlassGuard = startup.Contains("rtx50_glass_guard=on");
             FastStream = !startup.Contains("fast_stream=off");
             LoadAhead = !startup.Contains("load_ahead=off");
             SteadyLights = !startup.Contains("steady_lights=off");
@@ -129,7 +136,7 @@ namespace Seaglass
                 Engine = rows[0];
                 Game = rows[1];
                 // Migrate only known managed targets. Keep custom installations as selected.
-                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1", "Fast088-v1", "Fast088-v2", "Fast090-v1", "Fast092-v1" }) {
+                foreach (var old in new[] { "Fast077-v1", "Fast081-v1", "Fast083-v1", "Fast084-v1", "Fast085-v1", "Fast088-v1", "Fast088-v2", "Fast090-v1", "Fast092-v1", "Fast093-v1" }) {
                     var previous = Path.Combine(Root, old, "renderer", "vodka.exe");
                     if (String.Equals(Engine, previous, StringComparison.OrdinalIgnoreCase)) Engine = "";
                 }
@@ -137,7 +144,9 @@ namespace Seaglass
         }
         internal void RefreshPicture()
         {
-            if (File.Exists(Settings)) Options.ReadPicture(File.ReadAllText(Settings));
+            string text = File.Exists(Settings) ? File.ReadAllText(Settings) : "";
+            fractionalTitleScale = Options.ReadPicture(text, !File.Exists(Preset));
+            installedPro = Options.IsPs5Pro;
             loadedPicture = Profile.Parse(Options.Serialize());
         }
         internal void SelectPreset(Profile profile)
@@ -195,6 +204,10 @@ namespace Seaglass
                 "\nrr_water_motion=" + (WaterMotion ? "on" : "off") +
                 "\nlimit_flares=" + (LimitFlares ? "on" : "off") +
                 "\nnight_exposure=" + (NightExposure ? "on" : "off") +
+                "\nvram_guard=" + (VramGuard ? "on" : "off") +
+                "\nwarm_callbacks=" + (WarmCallbacks ? "on" : "off") +
+                "\nquick_variants=" + (QuickVariants ? "on" : "off") +
+                "\nrtx50_glass_guard=" + (GlassGuard ? "on" : "off") +
                 "\nfast_stream=" + (FastStream ? "on" : "off") +
                 "\nload_ahead=" + (LoadAhead ? "on" : "off") +
                 "\nsteady_lights=" + (SteadyLights ? "on" : "off") +
@@ -218,9 +231,25 @@ namespace Seaglass
         internal void InstallSettings()
         {
             var old = File.Exists(Settings) ? File.ReadAllText(Settings) : "";
-            string next = Options.Picture(old, old.Length == 0 ? null : loadedPicture);
+            string source = old;
+            if (old.Length > 0 && !Regex.IsMatch(old, @"(?im)^[ \t]*\[picture\][ \t]*\r?$"))
+                source = "[picture]" + Environment.NewLine + old;
+            bool seed = old.Length == 0 || loadedPicture == null;
+            string next = Options.Picture(source, seed ? null : loadedPicture);
+            bool pro = Options.IsPs5Pro;
+            bool changeScale = seed || Options["upscaler_mode"] != loadedPicture["upscaler_mode"] ||
+                               Options["upscaler"] != loadedPicture["upscaler"];
+            if (Automatic) {
+                bool updateRaw = seed || Options["ray_reconstruction"] != loadedPicture["ray_reconstruction"];
+                next = Options.SyncRendererKeys(next, changeScale && Options["upscaler_mode"] == "native",
+                                                updateRaw, true, pro && seed);
+            }
+            if (installedPro != pro || (pro && seed))
+                next = ProGraphics.Apply(next, pro);
             if (old.Length > 0 && next != old) Write(Settings + ".previous", old);
             if (next != old) Write(Settings, next);
+            if (changeScale) fractionalTitleScale = false;
+            installedPro = pro;
             loadedPicture = Profile.Parse(Options.Serialize());
             Directory.CreateDirectory(Cache);
         }
@@ -244,7 +273,7 @@ namespace Seaglass
                 throw new FileNotFoundException("Cannot find the selected " + label + " executable.");
             return full;
         }
-        internal string InstallerRoot { get { return Path.Combine(Root, "Fast093-v1"); } }
+        internal string InstallerRoot { get { return Path.Combine(Root, "Fast099-v1"); } }
         internal string Managed { get { return Path.Combine(InstallerRoot,"renderer","vodka.exe"); } }
         internal bool Automatic { get { return Engine == "" || String.Equals(Engine,Managed,StringComparison.OrdinalIgnoreCase); } }
         internal string GameIn(string directory)
@@ -264,6 +293,7 @@ namespace Seaglass
                 if (!Automatic) return "external";
                 return String.Join("/", new [] {
                     FastCompute ? "compute" : "base",
+                    Options.IsPs5Pro ? "pro" : "console",
                     RoadLighting ? (RoadHf1 ? "hf1" : RoadLong ? "long" : "short") : "stock",
                     SunSupported && SunShadows ? (SteadyShadows ? "steady" : "sun") : "normal",
                     Options.BeerRR && SunSupported && RayBins ? "bins" : "standard",
@@ -320,13 +350,28 @@ namespace Seaglass
             var start = new ProcessStartInfo {
                 FileName = engine, WorkingDirectory = bin, UseShellExecute = false,
                 Arguments = prepare ? "prepare-shaders \"" + folder + "\" --prepare-mode " +
-                        (PreloadAll ? "full" : "balanced") + " --console " + p["console"]
-                    : "run \"" + title + "\" --execute --console " + p["console"] + " -- -skipToIIS"
+                        (PreloadAll ? "full" : "balanced") + " --console " + p.RendererConsole
+                    : "run \"" + title + "\" --execute --console " + p.RendererConsole + " -- -skipToIIS"
             };
             var env = start.EnvironmentVariables;
             foreach (string key in env.Keys.Cast<string>().ToArray())
-                if (Regex.IsMatch(key, @"^(LARP|VODKA|SEAGLASS)_", RegexOptions.IgnoreCase))
+                if (Regex.IsMatch(key, @"^(LARP|VODKA|SEAGLASS|DARNER|VIRAGE|VICTORY|ENGINEHOOK|BENCHMARK|BENCHFLIGHT|KELVAROQ)_", RegexOptions.IgnoreCase))
                     env.Remove(key);
+            if (Automatic) {
+                env["LARP_CONSOLE"] = p.RendererConsole;
+                env["LARP_EXIT_GAME"] = "1";
+                env["SEAGLASS_TICK_GRACE"] = prepare ? "0" : "1";
+                env["LARP_RT_PARALLEL"] = "1";
+                env["LARP_HOST_BOUNDED_REAP"] = "1";
+                env["SEAGLASS_VRAM_GUARD"] = VramGuard && !prepare ? "1" : "0";
+                env["SEAGLASS_WARM_CALLBACKS"] = WarmCallbacks && !prepare ? "1" : "0";
+                env["LARP_PIPELINE_WAIT_MS"] = QuickVariants && !prepare ? "8" : "500";
+                env["SEAGLASS_RTX50_GLASS_GUARD"] = GlassGuard ? "1" : "0";
+                if (p["resolution"] == "2560x1440" && p["upscaler_mode"] == "native" && !fractionalTitleScale) {
+                    env["LARP_ASYNC_COMPUTE"] = "1";
+                    env["SEAGLASS_ADAPTIVE_1440"] = "0";
+                }
+            }
             if (Automatic) env["SEAGLASS_FAST_STREAM"] = FastStream && !prepare ? "1" : "0";
             if (Automatic) env["SEAGLASS_LOAD_AHEAD"] = LoadAhead && !prepare ? "1" : "0";
             if (Automatic) env["SEAGLASS_STEADY_LIGHTS"] = SteadyLights && !prepare ? "1" : "0";
@@ -341,7 +386,8 @@ namespace Seaglass
             env["LARP_SHADER_REPLACE"] = shaders;
             foreach (var api in new[] { "dlss", "xess", "fsr" })
                 env["LARP_" + api.ToUpperInvariant() + "_PATH"] = Path.Combine(bin, api);
-            env["LARP_STREAMLINE_DIR"] = Path.Combine(bin, nvidia ? "streamline" : "dlss");
+            bool canSwitch = Automatic && File.Exists(Path.Combine(bin, @"streamline\sl.interposer.dll"));
+            env["LARP_STREAMLINE_DIR"] = Path.Combine(bin, nvidia || canSwitch ? "streamline" : "dlss");
             env["LARP_MNK_BINDINGS"] = Path.Combine(Data, "bindings.ini");
             env["LARP_RESOLUTION"] = p["resolution"];
             env["LARP_RT"] = "hardware";
@@ -395,12 +441,11 @@ namespace Seaglass
                 if (RrPresetE && p["ray_reconstruction"] != "off") env["LARP_RR_PRESET"] = "e";
                 if (p.BeerRR && !LampStability) env["LARP_DLSS_BIAS_MASK"] = "legacy";
                 env["SEAGLASS_EXTENDED_QUEUE"] = ExtendedQueue ? "1" : "0";
-                // Preparation and play must use the same material shader.
-                env["LARP_RR_RAW"] = p.BeerRR ? "1" : "0";
+                // Shader preparation has no F10 editor. Interactive play reads the same
+                // choice from settings.ini so environment overrides cannot lock the UI.
+                if (prepare) env["LARP_RR_RAW"] = p.BeerRR ? "1" : "0";
             }
-            if (p.BeerRR) {
-                // Both are launch-only while Beer RR is active. A live switch
-                // would send raw reflection data to the regular upscaler.
+            if (prepare && p.BeerRR) {
                 env["LARP_UPSCALER"] = "dlss";
                 env["LARP_RR"] = "1";
             }
@@ -412,6 +457,18 @@ namespace Seaglass
             if (p["weather_fix"] == "on") env["LARP_WEATHER_FIX"] = "1";
             if (!prepare) {
                 if (Automatic) {
+                    // Preserve the profile's worker count and scheduling policy.
+                    // Keep the new recording and upload paths independent of frame generation.
+                    env["LARP_SPARSE_BIND"] = "1";
+                    env["LARP_RECORD_PRIORITY"] = "1";
+                    env["LARP_THIN_BACKGROUND_MAX"] = "4";
+                    env["LARP_THIN_BACKGROUND_PHASE"] = "1";
+                    env["LARP_CARRIERS"] = "1";
+                    env["LARP_SEND_AS_PREPARED"] = "0";
+                    env["SEAGLASS_RANGE_BIND"] = "1";
+                    env["SEAGLASS_VISIBILITY"] = "1";
+                    env["SEAGLASS_SCHED"] = "1";
+                    env["SEAGLASS_UPLOAD_LANES"] = "1";
                     if (RtAhead) env["SEAGLASS_RT_AHEAD"] = "1";
                     if (UpscalerAhead && p["upscaler"] == "dlss") env["SEAGLASS_UPSCALER_AHEAD"] = "1";
                     if (PrepareStall) env["SEAGLASS_PREPARE_STALL"] = "1";

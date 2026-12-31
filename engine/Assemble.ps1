@@ -14,14 +14,16 @@ $skip = @([regex]::Matches($rules,'"[0-9a-f]{16}\.(?:mesh|pixel|vertex|compute)"
 $files = @(Get-ChildItem -LiteralPath $generated -File | Where-Object {
     $_.BaseName -notin $skip -and $_.Name -cmatch '^[0-9a-f]{16}\.(?:mesh|pixel|vertex|compute)\.(?:dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
 })
-if ($files.Count -ne 183) { throw "Expected 183 primary shader pack files. Got $($files.Count)." }
+if ($files.Count -ne 243) { throw "Expected 243 primary shader pack files. Got $($files.Count)." }
 # Only the primary pack belongs here. The NVIDIA fallback is copied separately.
 $compiled = @($files | Where-Object { $_.Extension -eq '.dxil' -and $_.Length -gt 0 })
-if ($compiled.Count -ne 97 -or
+if ($compiled.Count -ne 110 -or
     'b1eb5db361c10621.compute.dxil' -notin $compiled.Name -or
     'd4f7cbbbf181e452.pixel.dxil' -notin $compiled.Name -or
+    '577248728544d74b.compute.dxil' -notin $compiled.Name -or
+    'fd46520032208bed.compute.dxil' -notin $compiled.Name -or
     '191ecaed66eea3b1.compute.dxil' -notin $compiled.Name) {
-    throw 'The shader pack must include all 97 main shaders, including the local-light, bridge and structured shadow shaders.'
+    throw 'The shader pack must include all 110 main shaders, including the local-light, bridge and structured shadow shaders.'
 }
 # Build both shadow paths locally. The renderer selects the guarded path
 # on affected NVIDIA cards when DXC output differs from the upstream build.
@@ -63,14 +65,12 @@ foreach ($path in [IO.Directory]::EnumerateFiles($pack, '*', [IO.SearchOption]::
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($outFile))
     [IO.File]::Copy($path, $outFile)
 }
-foreach ($id in '34d88edf583f3778','fd46520032208bed') {
-    Build-SeaglassVariant 'polka' $id $compute
-    $views = @('cbvs','tsrvs','tuavs')
-    if ($id -eq 'fd46520032208bed') { $views += 'srvs' }
-    foreach ($ext in $views) {
-        $leaf = "$id.compute.$ext"
-        [IO.File]::Copy("$inputFolder\polka\$leaf", "$compute\$leaf")
-    }
+# Both packs now include the fd4652 exposure pass. Only the optional downsample differs.
+$id = '34d88edf583f3778'
+Build-SeaglassVariant 'polka' $id $compute
+foreach ($ext in 'cbvs','tsrvs','tuavs') {
+    $leaf = "$id.compute.$ext"
+    [IO.File]::Copy("$inputFolder\polka\$leaf", "$compute\$leaf")
 }
 foreach ($file in 'README.md','CHANGELOG.md','LICENSE') {
     [IO.File]::Copy((Join-Path $SourceRoot $file),(Join-Path $Destination $file))

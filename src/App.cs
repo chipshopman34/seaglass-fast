@@ -11,8 +11,8 @@ using System.Windows.Media;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.9.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.9.3.0")]
+[assembly: System.Reflection.AssemblyVersion("0.9.9.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.9.9.0")]
 [assembly: System.Reflection.AssemblyProduct("Seaglass Fast")]
 
 namespace Seaglass
@@ -108,6 +108,10 @@ namespace Seaglass
             BindOption("WaterMotion", state.WaterMotion, on => state.WaterMotion = on);
             BindOption("LimitFlares", state.LimitFlares, on => state.LimitFlares = on);
             BindOption("NightExposure", state.NightExposure, on => state.NightExposure = on);
+            BindOption("VramGuard", state.VramGuard, on => state.VramGuard = on);
+            BindOption("WarmCallbacks", state.WarmCallbacks, on => state.WarmCallbacks = on);
+            BindOption("QuickVariants", state.QuickVariants, on => state.QuickVariants = on);
+            BindOption("GlassGuard", state.GlassGuard, on => state.GlassGuard = on);
             BindOption("FastStream", state.FastStream, on => state.FastStream = on);
             BindOption("LoadAhead", state.LoadAhead, on => state.LoadAhead = on);
             BindOption("SteadyLights", state.SteadyLights, on => state.SteadyLights = on);
@@ -124,6 +128,10 @@ namespace Seaglass
             Bind("PickEngine", () => Pick(true));
             Bind("PickGame", () => Pick(false));
             Bind("Fast", () => Apply(Profile.Fast(false, device)));
+            Bind("Ps5Pro", () => {
+                Apply(Profile.Ps5Pro());
+                Status("PS5 Pro graphics selected. Play applies the lighting and shadow overrides on a Series X base.");
+            });
             Bind("Double", () => Apply(Profile.Fast(true, device)));
             Bind("Suggested", () => Apply(Profile.Suggested(device)));
             for (int i = 0; i < 6; i++) {
@@ -132,11 +140,8 @@ namespace Seaglass
                     if (!state.Automatic) throw new InvalidOperationException("Choose Use Fast on the Play page for the city profiles.");
                     var p = Profile.City(choice, device);
                     p.CheckReflections(true, device);
-                    if (choice == 5 && !device.Rtx50 && device.Name != "Unknown GPU")
-                        throw new InvalidOperationException("The NR profile requires compatible RTX 50 hardware.");
                     Apply(p);
-                    Status(choice == 5 ? "30 FPS with 2× and NR selected. The optional NVIDIA runtime is required." :
-                        "City profile selected. Play saves the picture settings. Local renderer switches are unchanged.");
+                    Status("City profile selected. Beer RR and Neural Rendering are off. Play saves the picture settings.");
                 });
             }
             Bind("Export", Export);
@@ -158,7 +163,7 @@ namespace Seaglass
             Bind("Launch", () => Start(false));
             Bind("Prepare", () => Start(true));
             Bind("OpenFolder", () => { Directory.CreateDirectory(state.Root); Process.Start("explorer.exe", "\"" + state.Root + "\""); });
-            Status(warning ?? (existing ? "Saved profile loaded." : "Native 1440p selected. Frame generation and Neural Rendering are off."),warning != null);
+            Status(warning ?? (existing ? "Saved profile loaded." : "Native 1440p selected. Beer RR, Neural Rendering and frame generation are off."),warning != null);
         }
         internal T Find<T>(string name) where T : FrameworkElement { return (T)View.FindName(name); }
         static Brush Ink(string color) { return (Brush)new BrushConverter().ConvertFromString(color); }
@@ -198,6 +203,7 @@ namespace Seaglass
         {
             switch (item) {
                 case "beer rr": return "Beer RR (experimental)";
+                case "ps5-pro": return "PS5 Pro";
                 case "series-s": return "Series S";
                 case "series-x": return "Series X";
                 case "dlss": case "fsr": case "rcas": case "nis": case "cas": return item.ToUpperInvariant();
@@ -297,7 +303,8 @@ namespace Seaglass
         void ReflectEngine()
         {
             Find<StackPanel>("CityProfiles").IsEnabled = state.Automatic && (device.Rtx || device.Name == "Unknown GPU");
-            Find<Button>("City5").IsEnabled = device.Rtx50 || device.Name == "Unknown GPU";
+            Find<Button>("Ps5Pro").IsEnabled = state.Automatic && (device.Rtx || device.Name == "Unknown GPU");
+            Find<CheckBox>("GlassGuard").IsEnabled = device.Rtx50 || device.Name == "Unknown GPU";
             Find<CheckBox>("TunedShaders").IsEnabled = device.Rtx50;
             Find<CheckBox>("SunShadows").IsEnabled = state.SunSupported;
             Find<CheckBox>("SteadyShadows").IsEnabled = state.SunSupported;

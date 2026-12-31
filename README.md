@@ -1,32 +1,44 @@
-# Seaglass Fast 0.9.3
+# Seaglass Fast 0.9.9
 
-**Windows prerelease** &nbsp;·&nbsp; [**Download the launcher**](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.9.3/Seaglass-Fast-Testers.zip) &nbsp;·&nbsp; [Release notes](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.9.3) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Credits](NOTICE.md)
+**Windows prerelease** &nbsp;·&nbsp; [**Download the launcher**](https://github.com/chipshopman34/seaglass-fast/releases/download/v0.9.9/Seaglass-Fast-Testers.zip) &nbsp;·&nbsp; [Release notes](https://github.com/chipshopman34/seaglass-fast/releases/tag/v0.9.9) &nbsp;·&nbsp; [Changelog](CHANGELOG.md) &nbsp;·&nbsp; [Credits](NOTICE.md)
 
-Seaglass Fast is a Windows launcher and renderer based on VODKA. You supply your own compatible game installation. In the game, press **F9** for performance or **F10** for graphics settings.
+Seaglass Fast is a Windows launcher and renderer based on VODKA. Supply your own compatible game installation. Use **F9** for performance and **F10** for graphics settings.
 
-Fresh installs start at **2560 × 1440 Native** with **frame generation, Neural Rendering (NR) and Beer RR off**. The initial FPS limit and console profile depend on the GPU. Upgrades keep your saved choices.
+**Native 1440p by default.** Fresh installs start with Beer Ray Reconstruction, Neural Rendering and frame generation off. Existing profiles keep your choices. The initial FPS limit and console profile depend on the GPU.
 
-Seaglass 0.9.3 adds a Beer RR filter for distant lights, a fix for gaps between near and distant trees, and two loading options. You can also save a local stutter report after a session. Average FPS stayed within 1% of 0.9.2 in both city tests. [City benchmark](docs/benchmarks-093.md) · [Individual runs](docs/city-093.csv)
+0.9.9 reduces repeated work when recording draw calls and decoding textures. It also updates lamp shadows, reflections and the optional Neural Rendering encoder. You can try the **PS5 Pro 1440p** graphics preset or stay on Series X. [See the changes since 0.9.3](CHANGELOG.md).
+
+[![RTX 5080 city flight with Neural Rendering on. Average FPS rose from 42.28 to 43.46 while the 1% low fell from 33.99 to 32.10.](docs/city-099.png)](docs/benchmarks-099.md)
+
+One timed flight per local build, with **NR on** and elevated background activity on both runs. The comparison is against the local 0.9.8 build. [Settings, limitations and data](docs/benchmarks-099.md)
 
 ## Install or update
 
-1. Close the game and launcher. Extract **Seaglass-Fast-Testers.zip** to a new local folder. Open **Seaglass.exe** and check that it shows **0.9.3**.
+1. Close the game and launcher. Extract **Seaglass-Fast-Testers.zip** to a new local folder. Open **Seaglass.exe** and check that it shows **0.9.9**.
 2. Select your own compatible game folder or choose the executable. **Check files** verifies the selection without starting the game.
 3. Choose **Use Fast**, then select **Series X** or **Series S**. **Graphics** controls quality and the FPS cap. **Gameplay** has two optional switches.
 4. Leave **Neural Rendering** off for first setup. Press **Play** and review the prompt. Keep setup open while it compiles the renderer, obtains the graphics libraries and prepares shaders. **Prepare shaders** runs preparation without starting the game.
 
-**Upgrading from 0.9.2 or an earlier public release?** Seaglass keeps your saves, current profile and local cache in `%LOCALAPPDATA%\SeaglassLauncher`. Setup builds the new renderer in `Fast093-v1`. Some shaders may need to rebuild. A custom renderer stays selected until you choose **Use Fast**.
+**Upgrading from 0.9.3 or an earlier public release?** Seaglass keeps your saves, current profile and local cache in `%LOCALAPPDATA%\SeaglassLauncher`. Setup builds the new renderer in `Fast099-v1`. Some shaders may need to rebuild. A custom renderer stays selected until you choose **Use Fast**.
 
 If you have saves in a separate installation, use **Saved games → Import saves** and select that installation’s `saves` folder. Keep the originals until you verify your progress.
 
 You need your own authorized game installation, 64-bit Windows 10 or 11, .NET Framework 4.8, Windows PowerShell, curl, an x86-64-v3 CPU and a compatible DirectX 12 GPU. First setup needs internet, several GB of space and time to compile. It can take tens of minutes. Setup offers to install missing tools. If Windows requests a restart, reopen Seaglass and press **Play** after rebooting.
 
-## New in 0.9.3
+## New in 0.9.9
 
-Open **Play → 0.9.3 options** with **Use Fast** selected. Each switch applies on the next launch. Changing picture presets leaves these switches alone.
+- **Graphics → PS5 Pro 1440p** selects Series X with nine changes to motion blur, lighting, shadows and ray tracing. It requests uncapped, borderless native DLAA on a compatible GPU. Switching away restores earlier overrides. Restart to apply lighting changes.
+- The main pause menu can now show **Exit Game** on supported build 1.0.2.1. Save before confirming. The option stays hidden if the renderer cannot verify the menu and exit handler.
+- For fresh settings, choose a preset first, then turn on Beer RR or Neural Rendering separately if you want them. The optional switches for these features only apply once you enable the feature itself.
+
+Open **Play → 0.9.9 options** with **Use Fast** selected. Each switch applies on the next launch. Changing picture presets leaves these switches alone.
 
 | Option | Default | What it does |
 |---|---|---|
+| Free unused GPU memory sooner | On | Use smaller allocations and release unused tiles sooner when less than 128 MiB remains below the memory target. |
+| Prefer recently active workers | On | Give background callbacks to workers already awake or recently idle. |
+| Limit waits for optional shader variants | On | Allow up to 8 ms per frame for optional variants when a usable base pipeline is available. |
+| RTX 50 broken-glass workaround | Off | Skip one damaged-glass effect if breaking windows causes a crash. Windshields can look different. |
 | Limit caching during startup | On | On systems with more than six fast cores and at least 14 GiB of dedicated VRAM, skip storing decoded zlib blocks until the world appears. Then restore the usual cache. |
 | Read ahead on repeat loads | On | Read up to 256 MiB of previously requested data in the background. The worker stops under memory pressure or when its time runs out. |
 | Stabilize distant lights | On | With Beer RR enabled, reduce isolated bright peaks before reconstruction. Turn it off if distant lamps look too dim. |
@@ -56,12 +68,12 @@ The existing **Reduce road light trails** option now uses a revised vehicle shad
 
 ## City profiles
 
-Select **Use Fast → Graphics → City profiles**. All six optional profiles enable **Beer RR**, including **Native**. They select Series X, 1440p output, full textures, 100% draw distance and hardware ray tracing. Heat haze, motion blur and depth of field are off. **Native** renders at 2560 × 1440. **Ultra Quality** renders at 1968 × 1104 and uses DLSS to reconstruct 1440p. You can adjust the selections before saving.
+Select **Use Fast → Graphics → City profiles**. All six optional profiles leave **Beer RR and Neural Rendering off**. They select Series X, 1440p output, full textures, 100% draw distance and hardware ray tracing. Heat haze, motion blur and depth of field are off. **Native** renders at 2560 × 1440. **Ultra Quality** renders at 1968 × 1104 and uses DLSS to reconstruct 1440p. You can adjust the selections before saving.
 
 - **Native** or **Ultra Quality** keep frame generation off. These two profiles have a 120 FPS limit.
 - **Native · 30 × 2** targets a 30 FPS base with 2× frame generation and NR off.
 - **Native · uncapped × 2** and **Ultra · uncapped × 2** leave the base rate uncapped.
-- **Ultra · 30 × 2 + NR** is the only city profile that enables Neural Rendering. It requires an [additional runtime](#neural-rendering).
+- **Ultra · 30 × 2** targets a 30 FPS base with 2× frame generation and NR off.
 
 The city profiles require compatible NVIDIA hardware. For other GPUs, start with the regular defaults or choose **GPU suggestion**. Preserve your current profile with **Export profile** before experimenting.
 
@@ -73,9 +85,9 @@ These measurements and images come from the tuned 0.8.11 candidate for **0.9.0**
 
 ### Neural Rendering
 
-NR is optional and separate from Beer Ray Reconstruction and frame generation. **Complete first setup with NR off.** On a compatible RTX 50 system, supply a compatible, publisher-signed NVIDIA `nvngx_dlssnr.dll` in `%LOCALAPPDATA%\SeaglassLauncher\Fast093-v1\renderer\dlss` before selecting the NR profile. The launcher checks for the file. The renderer and driver determine whether it can run.
+NR is optional and separate from Beer Ray Reconstruction and frame generation. **Complete first setup with NR off.** On a compatible RTX 50 system, supply a compatible, publisher-signed NVIDIA `nvngx_dlssnr.dll` in `%LOCALAPPDATA%\SeaglassLauncher\Fast099-v1\renderer\dlss` before turning on **Neural rendering** in Graphics. The launcher checks for the file. The renderer and driver determine whether it can run.
 
-**Ultra · 30 × 2 + NR** requests one NR pass at 100%, preset A, Natural, strength 80%, detail 100%, local tone 0% and automatic skin detail. The public ZIP and automatic setup omit the NR DLL. Leave NR off if it is unavailable.
+Manually turning NR on for a fresh city profile requests one NR pass at 100%, preset A, Natural, strength 80%, detail 100%, local tone 0% and automatic skin detail. The public ZIP and automatic setup omit the NR DLL. Leave NR off if it is unavailable.
 
 ## Gameplay
 
@@ -175,7 +187,7 @@ The GPU suggestion favors Series S for integrated adapters, unknown hardware or 
 
 The FPS limit is a setting. Actual performance depends on your hardware, renderer and scene. The Fast profiles request hardware ray tracing, full textures, rain, dynamic weather and fixed scheduling.
 
-New profiles and presets use eight render workers if your PC has at least 16 logical processors and a discrete RTX 50 GPU with at least 16 GiB of reported video memory (rounded to the nearest GiB). Other systems start with six. Saved and imported profiles keep their worker count.
+The PS5 Pro preset selects six render workers. Other new profiles and presets use eight render workers if your PC has at least 16 logical processors and a discrete RTX 50 GPU with at least 16 GiB of reported video memory (rounded to the nearest GiB). Other systems start with six. Saved and imported profiles keep their worker count.
 
 Leave Neural Rendering and Frame Warp off for automatic setup. You can supply the optional NR runtime after setup. Frame Warp requires a separately configured renderer. A renderer may ignore options it does not support.
 
@@ -193,7 +205,7 @@ The launcher's own state lives in `%LOCALAPPDATA%\SeaglassLauncher`. Paths stay 
 - Seaglass checks for Microsoft Visual Studio 2022 C++ Build Tools, a Windows SDK with DXC and the Rustup toolchain `1.98.1-x86_64-pc-windows-msvc`. On computers without WinGet, use Visual Studio Installer with the Desktop development with C++ workload and [Rustup](https://rustup.rs/). Install that toolchain with rustfmt and Clippy.
 - Setup downloads VODKA 0.9.1 source from the VODKA Continued mirror on git.gtahub.st at the revision in [Source.ps1](engine/Source.ps1) and checks the archive digest. It verifies the source patch and original and resulting file identifiers, then builds the modified renderer with locked Cargo dependencies. It compiles the lamp filter before building the renderer and builds the shader pack locally, including 15 Fast shadow variants. The compiler and CPU target can affect the output. The release targets x86-64-v3. Additional shader sources and declarations are part of the patch. [Assemble.ps1](engine/Assemble.ps1) builds the road, sun, reflection, fog and exposure selections locally.
 - The checked upstream runtime installer downloads Direct3D 12 Agility SDK, SDL3, DLSS, Streamline including Reflex, Ray Reconstruction, FSR and XeSS files from their publishers. Their own license terms apply. These downloads are separate from the ZIP. No game files, compiled renderer, game caches, mod menus or vendor DLLs are bundled.
-- The managed renderer lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast093-v1\renderer` with build ID `seaglass-fast-093-v1`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
+- The managed renderer lives in `%LOCALAPPDATA%\SeaglassLauncher\Fast099-v1\renderer` with build ID `seaglass-fast-099-v1`. Subsequent launches reuse it. If a runtime is missing or empty, Play requests setup again. If a download fails, correct the connection and retry. A checksum mismatch stops setup. If setup reports a failed local renderer check, close the game, rename only the indicated renderer or prepared folder to a new backup name and click Play again. Keep your data and cache folders. A detected GPU or driver change triggers shader preparation. Use the reviewed version of the source and build scripts together.
 - To use a different compatible renderer, select **Browse** next to Renderer. Choose only trusted files. **Use Fast** returns to the managed installation. The Gameplay switches are inactive with custom renderers. External installations may load their own components.
 
 ## Build from source

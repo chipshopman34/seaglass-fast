@@ -23,7 +23,7 @@ namespace Seaglass
     internal sealed class Profile
     {
         internal static readonly Field[] Fields = {
-            new Field("console", "Console profile", "series-x|series-s"),
+            new Field("console", "Console profile", "series-x|series-s|ps5-pro"),
             new Field("resolution", "Resolution", "2560x1440|1920x1080|3840x2160|3440x1440|1280x720|2560x1600|1920x1200|5120x2160|5120x1440|3840x2400|3840x1600|3840x1080|2880x1920|2880x1800|2560x1080|2160x1440|1680x1050|1664x936|1600x1200|1600x900|1440x1080|1440x900|1280x960|1280x800"),
             new Field("frame_rate", "FPS limit", "60|20|30|40|50|120|144|240|uncapped"),
             new Field("display_mode", "Window", "borderless|windowed"),
@@ -87,7 +87,35 @@ namespace Seaglass
             p["resolution"] = "2560x1440";
             p["upscaler_mode"] = "native";
             p["frame_generation"] = "off";
+            p["ray_reconstruction"] = "off";
             p["neural_rendering"] = "off";
+            return p;
+        }
+
+        // The Pro profile changes Classic's picture settings on a Series X base.
+        // Only the launcher and portable profiles use the ps5-pro identifier.
+        internal bool IsPs5Pro { get { return this["console"] == "ps5-pro"; } }
+        internal string RendererConsole { get { return IsPs5Pro ? "series-x" : this["console"]; } }
+        internal static Profile Ps5Pro()
+        {
+            var p = new Profile();
+            p["console"] = "ps5-pro";
+            p["resolution"] = "2560x1440";
+            p["frame_rate"] = "uncapped";
+            p["display_mode"] = "borderless";
+            p["texture_detail"] = "full";
+            p["upscaler"] = "dlss";
+            p["upscaler_mode"] = "native";
+            p["upscaler_sharpening"] = "off";
+            p["frame_generation"] = "off";
+            p["ray_reconstruction"] = "off";
+            p["neural_rendering"] = "off";
+            p["motion_blur"] = "on";
+            p["depth_of_field"] = "on";
+            p["heat_haze"] = "on";
+            p["aim_vignette"] = "on";
+            p["workers"] = "6";
+            p["pacing"] = "off";
             return p;
         }
 
@@ -105,13 +133,15 @@ namespace Seaglass
             if (choice < 0 || choice > 5) throw new ArgumentOutOfRangeException("choice");
             var p = Fast(false, gpu);
             p.cityPicture = true;
-            p["ray_reconstruction"] = "beer rr";
+            // The six city choices control render scale, frame cap and generation.
+            // Ray reconstruction and neural rendering require a separate selection.
+            p["ray_reconstruction"] = "off";
+            p["neural_rendering"] = "off";
             if (choice == 1 || choice >= 4) p["upscaler_mode"] = "ultra quality";
             if (choice >= 2) {
                 p["frame_generation"] = "2x";
                 p["frame_rate"] = choice == 2 || choice == 5 ? "30" : "uncapped";
             }
-            if (choice == 5) p["neural_rendering"] = "on";
             return p;
         }
         internal static Profile Suggested(Gpu gpu)
@@ -154,8 +184,11 @@ namespace Seaglass
         }
         // F10 writes settings.ini directly. Read recognized picture options
         // into the editor and launch plan without importing session flags.
-        internal void ReadPicture(string contents)
+        // Import a legacy output size only if no launcher profile owns it yet.
+        // Return whether the title's own render scale explicitly differs from 1:1.
+        internal bool ReadPicture(string contents, bool importResolution = false)
         {
+            bool fractional = false;
             bool picture = true, raw = false, currentRawKey = false, sawRaw = false, sawRr = false;
             using (var input = new StringReader(contents)) {
                 string line;
@@ -170,12 +203,26 @@ namespace Seaglass
                     if (pair.Length != 2) continue;
                     var key = pair[0].Trim().ToLowerInvariant();
                     var value = pair[1].Trim().ToLowerInvariant();
+                    if (key == "resolution" && !importResolution) continue;
+                    if (key == "scaling_mode") {
+                        fractional = value != "1/1" && value != "default" && value != "auto";
+                        continue;
+                    }
                     if (key == "raw_reflections" || key == "rr_raw") {
                         if (key == "raw_reflections") currentRawKey = true;
                         else if (currentRawKey) continue;
                         sawRaw = true;
                         raw = value == "on" || value == "1" || value == "true";
                         continue;
+                    }
+                    if (value == "default" || value == "auto") {
+                        switch (key) {
+                            case "upscaler": case "frame_generation": case "ray_reconstruction":
+                            case "neural_rendering": case "frame_warp": case "reflex":
+                                value = "off"; break;
+                            case "upscaler_mode":
+                                value = this["console"] == "series-s" ? "quality" : "performance"; break;
+                        }
                     }
                     if (key == "ray_reconstruction" && value == "on") sawRr = true;
                     var field = Fields.FirstOrDefault(f => f.Key == key);
@@ -185,8 +232,47 @@ namespace Seaglass
             }
             if ((sawRaw || sawRr) && this["ray_reconstruction"] != "off")
                 this["ray_reconstruction"] = raw ? "beer rr" : "on";
+            return fractional;
         }
         internal bool BeerRR { get { return this["ray_reconstruction"] == "beer rr"; } }
+        // Sync only the keys owned by a fresh preset or a launcher edit.
+        // Preserve manual scale changes from F10 across ordinary saves.
+        internal string SyncRendererKeys(string contents, bool seedNative1440, bool updateRaw,
+                                         bool launcherResolution, bool seedPro)
+        {
+            bool picture = false, found = false;
+            bool fullScale = seedNative1440 || (seedPro && this["upscaler_mode"] == "native");
+            var result = new StringBuilder();
+            using (var input = new StringReader(contents)) {
+                string line;
+                while ((line = input.ReadLine()) != null) {
+                    var name = line.Trim();
+                    if (name.StartsWith("[")) {
+                        picture = String.Equals(name, "[picture]", StringComparison.OrdinalIgnoreCase);
+                        result.AppendLine(line);
+                        if (picture) {
+                            if (found) throw new InvalidDataException("Multiple picture sections in settings.ini.");
+                            found = true;
+                            if (updateRaw) result.AppendLine("raw_reflections = " + (BeerRR ? "on" : "off"));
+                            if (fullScale) result.AppendLine("scaling_mode = 1/1");
+                            if (seedPro) result.AppendLine("frame_pacing = off");
+                        }
+                        continue;
+                    }
+                    if (picture) {
+                        var key = name.Split('=')[0].Trim().ToLowerInvariant();
+                        if (updateRaw && (key == "beer_rr" || key == "raw_reflections" || key == "rr_raw")) continue;
+                        if (launcherResolution && key == "resolution") continue;
+                        if (fullScale && key == "scaling_mode") continue;
+                        if (seedPro && key == "frame_pacing") continue;
+                    }
+                    result.AppendLine(line);
+                }
+            }
+            if (!found) throw new InvalidDataException("Missing picture section. Select a graphics preset first.");
+            return result.ToString();
+        }
+
         // A preset replaces the picture fields as a set. An ordinary edit
         // changes only the chosen fields, preserving other F10 selections.
         internal string Picture(string previous, Profile baseline = null)

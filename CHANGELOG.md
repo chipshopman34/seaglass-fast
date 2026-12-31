@@ -1,5 +1,37 @@
 # Changelog
 
+## Seaglass Fast 0.9.9 · 31 December 2026
+
+This Windows prerelease collects the changes since public version 0.9.3. **Beer RR and Neural Rendering start off**, including in all six city presets. Fresh installs use native 1440p with frame generation off. Upgrading keeps saved choices.
+
+### Rendering and loading
+
+- Group wake requests for command recording workers. Reuse unchanged vertex bindings and stencil state, and skip repeated interface lookups during draw submission.
+- Batch CPU visibility checks on supported game builds and prioritize recording work needed by the next frame.
+- Reuse ray tracing scratch space and limit temporary buffers while decoding large textures. Prefer recently active workers for background callbacks.
+- Limit waits on optional shader variants to 8 ms per frame when a usable base pipeline exists. Required shaders still finish before use.
+- Release unused GPU tiles sooner near the memory target. The separate low-memory graphics setting remains optional.
+
+### Lighting and image quality
+
+- Use the shadow tile average when a detailed visibility entry is missing. Include both halves of a full-resolution tile.
+- Select reflection coordinates per ray on mixed surfaces. Check texture lifetimes and use depth information to distinguish mirrors from the main view when available.
+- Read a single source pixel when preparing full-resolution SDR input for optional Neural Rendering. Retain the previous sampling path for HDR or different source and model sizes.
+- Add an optional RTX 50 workaround for crashes when glass breaks. It skips one effect and may change how damaged windshields look.
+
+### Launcher and controls
+
+- Add a reversible **PS5 Pro 1440p** graphics preset. It uses nine overrides on a Series X base. Switching back restores previous values.
+- Keep F10 changes in sync with the launcher.
+- Enable **Exit Game** in the main pause menu on supported copies of build 1.0.2.1 when its compatibility checks pass. Save before confirming.
+- Build the renderer in `Fast099-v1` and keep the existing save, profile and cache folders. Previously compiled pipelines may need to rebuild.
+
+### City flight
+
+The local 0.9.9 build averaged **43.46 FPS** against **42.28 FPS** on 0.9.8 at native 1440p. The 1% low fell from 33.99 to 32.10 FPS with one 76 ms frame. Neural Rendering was on for both runs. Beer RR and frame generation were off. Both runs had elevated background load. This is one timed pass per version, with no direct comparison to 0.9.3.
+
+[Chart and conditions](docs/benchmarks-099.md) · [Per-second results](docs/city-099.csv) · [Credits](NOTICE.md)
+
 ## Seaglass Fast 0.9.3 · 29 December 2026
 
 Seaglass 0.9.3 adds a Beer RR filter for distant lights, a fix for gaps between near and distant trees, and two loading options. You can also save a local stutter report after a session. Average FPS stayed within 1% of 0.9.2 in both city tests.
